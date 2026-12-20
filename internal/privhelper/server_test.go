@@ -345,7 +345,10 @@ func waitForStop(t *testing.T, s *Server, sockPath string) {
 	done := make(chan error, 1)
 	go func() { done <- s.Wait() }()
 	select {
-	case <-done:
+	case err := <-done:
+		// Wait's error is not asserted here: the read-error path
+		// terminates with a non-nil stop error by design.
+		_ = err
 	case <-time.After(3 * time.Second):
 		t.Fatal("server did not stop after client disconnect")
 	}
@@ -464,7 +467,10 @@ func TestServer_StopClosesActiveConnection(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- s.Wait() }()
 	select {
-	case <-done:
+	case err := <-done:
+		// Wait's error is not asserted: Stop closing the listener
+		// surfaces as a scan error on the active connection.
+		_ = err
 	case <-time.After(3 * time.Second):
 		t.Fatal("Wait did not return; Stop() left handleConn blocked on an open connection")
 	}
