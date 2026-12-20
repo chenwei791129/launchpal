@@ -10,6 +10,26 @@ updates:
     groups:
       go-minor-patch:
         update-types: [minor, patch]
+  - package-ecosystem: gomod
+    directory: /tools/golangci-lint
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      golangci-lint-tool:
+        patterns: ["*"]
+  - package-ecosystem: gomod
+    directory: /tools/wails
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      wails-tool:
+        patterns: ["*"]
   - package-ecosystem: npm
     directory: /frontend
     schedule:

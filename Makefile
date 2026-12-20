@@ -12,6 +12,8 @@ help: ## Show this help message
 
 setup: ## Install dependencies
 	go mod download
+	go mod download -modfile=tools/golangci-lint/go.mod
+	go mod download -modfile=tools/wails/go.mod
 	cd frontend && pnpm install
 	brew install create-dmg
 
@@ -21,7 +23,7 @@ test: ## Run tests
 	cd frontend && pnpm nuxi typecheck
 
 lint: ## Run linter
-	go tool golangci-lint run ./...
+	go tool -modfile=tools/golangci-lint/go.mod golangci-lint run ./...
 	cd frontend && pnpm eslint .
 
 # Build the privhelper binary. Written to build/bin/launchpal-privhelper so
@@ -77,12 +79,12 @@ VERSION_LDFLAG := $(if $(VERSION),-X main.version=$(VERSION) ,)
 # for that order — CI calls `make build VERSION=...` rather than re-inlining it.
 build: build-helper ## Build production app (includes privhelper)
 	HELPER_PIN=$$(shasum -a 256 build/bin/launchpal-privhelper | awk '{print $$1}'); \
-	$(WAILS_CGO_ENV) go tool wails build -ldflags "$(VERSION_LDFLAG)-X main.helperPin=$$HELPER_PIN"
+	$(WAILS_CGO_ENV) go tool -modfile=tools/wails/go.mod wails build -ldflags "$(VERSION_LDFLAG)-X main.helperPin=$$HELPER_PIN"
 	$(MAKE) install-helper
 
 build-debug: build-helper ## Build with devtools enabled
 	HELPER_PIN=$$(shasum -a 256 build/bin/launchpal-privhelper | awk '{print $$1}'); \
-	$(WAILS_CGO_ENV) go tool wails build -debug -ldflags "$(VERSION_LDFLAG)-X main.helperPin=$$HELPER_PIN"
+	$(WAILS_CGO_ENV) go tool -modfile=tools/wails/go.mod wails build -debug -ldflags "$(VERSION_LDFLAG)-X main.helperPin=$$HELPER_PIN"
 	$(MAKE) install-helper
 
 dev: build-debug ## Build and run app
