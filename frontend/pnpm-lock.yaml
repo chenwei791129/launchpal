@@ -179,8 +179,8 @@ importers:
         specifier: ^3.5.47
         version: 3.5.47(typescript@6.0.3)
       vue-router:
-        specifier: ^5.7.1
-        version: 5.7.1(@vue/compiler-sfc@3.5.47)(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.69.0)(vite@8.4.0(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3))
+        specifier: ^5.7.2
+        version: 5.7.2(@vue/compiler-sfc@3.5.47)(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.69.0)(vite@8.4.0(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3))
     devDependencies:
       '@golar/vue':
         specifier: ^0.1.11
@@ -5215,14 +5215,14 @@ packages:
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
 
-  vue-router@5.7.1:
-    resolution: {integrity: sha512-D1kuSYLISxtBVeS+DZUqImvmuNHJdzI8vUCvfbKb5OhzHxmthYyM8ETDTMoHNhKUukUuNlY14nezAsJcDRAnyA==}
+  vue-router@5.7.2:
+    resolution: {integrity: sha512-U4C7Hm0VnweWPk2D+k0CLxtT60oxSsI5ut5nihEQQbrRJEC1pXos29V8LhD7O9Tm+XM3vWwLG7/jmkrznhdBXw==}
     peerDependencies:
       '@pinia/colada': ^2.0.2
-      '@vue/compiler-sfc': ^3.5.34 || ^3.6.0-0 || ^4.0.0
+      '@vue/compiler-sfc': ^3.5.34 || ^3.6.0-0 || ^4.0.0-0
       pinia: ^3.0.4 || ^4.0.2
       vite: ^7.3.0 || ^8.0.0
-      vue: ^3.5.34 || ^3.6.0-0 || ^4.0.0
+      vue: ^3.5.34 || ^3.6.0-0 || ^4.0.0-0
     peerDependenciesMeta:
       '@pinia/colada':
         optional: true
@@ -9527,7 +9527,7 @@ snapshots:
       vue: 3.5.47(typescript@6.0.3)
       vue-bundle-renderer: 2.5.0
       vue-component-type-helpers: 3.3.14
-      vue-router: 5.7.1(@vue/compiler-sfc@3.5.47)(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.69.0)(vite@8.4.0(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3))
+      vue-router: 5.7.2(@vue/compiler-sfc@3.5.47)(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.69.0)(vite@8.4.0(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3))
     optionalDependencies:
       '@parcel/watcher': 2.5.6
       '@types/node': 26.6.5
@@ -10881,7 +10881,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  vue-router@5.7.1(@vue/compiler-sfc@3.5.47)(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.69.0)(vite@8.4.0(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3)):
+  vue-router@5.7.2(@vue/compiler-sfc@3.5.47)(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.69.0)(vite@8.4.0(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3)):
     dependencies:
       '@vue-macros/common': 3.1.4(vue@3.5.47(typescript@6.0.3))
       '@vue/devtools-api': 8.2.1
