@@ -13,15 +13,15 @@
   "dependencies": {
     "diff": "^9.0.0",
     "nuxt": "^4.7.1",
-    "shiki": "^4.6.1",
-    "vue": "^3.5.47",
-    "vue-router": "^5.7.2"
+    "shiki": "^4.6.2",
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.6"
   },
   "devDependencies": {
     "@golar/vue": "^0.1.11",
     "@nuxt/eslint": "^1.17.0",
     "@nuxtjs/tailwindcss": "^6.14.0",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.17.0",
     "golar": "^0.1.11",
