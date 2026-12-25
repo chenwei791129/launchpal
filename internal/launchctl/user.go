@@ -66,6 +66,8 @@ type plistData struct {
 	WorkingDirectory      string            `plist:"WorkingDirectory"`
 	WakeSystem            bool              `plist:"WakeSystem"`
 	AbandonProcessGroup   any               `plist:"AbandonProcessGroup"` // Ignore non-boolean values without rejecting the plist.
+	Sockets               any               `plist:"Sockets"`
+	InetdCompatibility    any               `plist:"inetdCompatibility"`
 }
 
 // List returns all services in ~/Library/LaunchAgents
@@ -149,6 +151,7 @@ func (m *UserManager) getWithStatus(name string, statusMap map[string]serviceSta
 	service.ThrottleInterval = pd.ThrottleInterval
 	service.WakeSystem = pd.WakeSystem
 	service.AbandonProcessGroup, _ = pd.AbandonProcessGroup.(bool)
+	service.SocketActivation = parseSocketActivation(pd.Sockets, pd.InetdCompatibility)
 	service.Schedule = parseSchedule(pd.StartCalendarInterval, pd.StartInterval)
 
 	// Status and PID come exclusively from what launchd reports for this
@@ -380,6 +383,9 @@ func (m *UserManager) Create(config *ServiceConfig) error {
 	if err := validateProgramOrArguments(config); err != nil {
 		return err
 	}
+	if err := validateSocketActivation(config.SocketActivation); err != nil {
+		return err
+	}
 
 	plistPath := filepath.Join(m.getLaunchAgentsPath(), config.Label+".plist")
 
@@ -420,6 +426,9 @@ func (m *UserManager) Update(name string, config *ServiceConfig) error {
 		return err
 	}
 	if err := validateProgramOrArguments(config); err != nil {
+		return err
+	}
+	if err := validateSocketActivation(config.SocketActivation); err != nil {
 		return err
 	}
 
@@ -645,9 +654,29 @@ func expandTilde(path string) string {
 	return path
 }
 
-// writePlist writes a ServiceConfig to a plist file.
+// writePlist writes a new ServiceConfig to a plist file. For a cloned service
+// it also carries over the source's socket details the form does not show.
 func (m *UserManager) writePlist(path string, config *ServiceConfig) error {
-	return m.writePlistDict(path, BuildPlistDict(config, true))
+	pd := BuildPlistDict(config, true)
+	source := config.SocketActivation.CloneFrom
+	if source != "" && config.SocketActivation.Status == SocketEnabled {
+		if err := validateRoutingName(source); err != nil {
+			return err
+		}
+		existing, err := readPlistMap(filepath.Join(m.getLaunchAgentsPath(), source+".plist"))
+		if err != nil {
+			return fmt.Errorf("failed to copy socket settings from %s: %w", source, err)
+		}
+		original := parseSocketActivation(existing[socketsKey], existing[inetdKey])
+		if original.Status != SocketEnabled {
+			return fmt.Errorf("the socket settings of %s changed and can no longer be copied; reopen the copy form", source)
+		}
+		if sameSocketPort(original.Port, config.SocketActivation.Port) {
+			return fmt.Errorf("port %s is used by %s; choose a different port", config.SocketActivation.Port, source)
+		}
+		inheritSocketDetails(pd, existing)
+	}
+	return m.writePlistDict(path, pd)
 }
 
 // writePlistDict encodes pd as an indented XML plist (via the shared

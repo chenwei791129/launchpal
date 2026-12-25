@@ -22,6 +22,7 @@ function svc(overrides: Partial<Service> = {}): Service {
     keepAlive: { enabled: false, mode: '' },
     wakeSystem: false,
     abandonProcessGroup: false,
+    socketActivation: { status: 'disabled' },
     type: 'user',
     readOnly: false,
     plistFormat: 'xml',
@@ -40,12 +41,12 @@ describe('filter option tables', () => {
     ])
   })
 
-  it('exposes the four type options, including KeepAlive', () => {
+  it('exposes the type options, including KeepAlive and Socket', () => {
     expect(TYPE_FILTER_OPTIONS.map(o => o.label)).toEqual([
-      'Scheduled', 'KeepAlive', 'RunAtLoad', 'None',
+      'Socket', 'Scheduled', 'KeepAlive', 'RunAtLoad', 'None',
     ])
     expect(TYPE_FILTER_OPTIONS.map(o => o.value)).toEqual([
-      'scheduled', 'keepAlive', 'runAtLoad', 'none',
+      'socket', 'scheduled', 'keepAlive', 'runAtLoad', 'none',
     ])
   })
 })
@@ -112,6 +113,13 @@ describe('matchesTypeFilter', () => {
     expect(matchesTypeFilter(scheduled, ['none'])).toBe(false)
     expect(matchesTypeFilter(keepAlive, ['none'])).toBe(false)
     expect(matchesTypeFilter(runAtLoad, ['none'])).toBe(false)
+  })
+
+  it.each(['enabled', 'unsupported'] as const)('finds a socket service (%s) under Socket, not None', (status) => {
+    const s = svc({ socketActivation: { status } })
+    expect(matchesTypeFilter(s, ['socket'])).toBe(true)
+    expect(matchesTypeFilter(s, ['none'])).toBe(false)
+    expect(matchesTypeFilter(none, ['socket'])).toBe(false)
   })
 
   // Spec example: a KeepAlive service carries runAtLoad === false because

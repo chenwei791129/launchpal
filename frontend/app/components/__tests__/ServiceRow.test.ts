@@ -23,6 +23,7 @@ function makeService(overrides: Partial<Service> = {}): Service {
     keepAlive: { enabled: false, mode: '' },
     wakeSystem: false,
     abandonProcessGroup: false,
+    socketActivation: { status: 'disabled' },
     type: 'user',
     readOnly: false,
     plistFormat: 'xml',
@@ -62,4 +63,11 @@ describe('ServiceRow — launch-policy badge', () => {
     expect(wrapper.text()).toContain('Scheduled')
     expect(wrapper.find('[data-testid="launch-policy-badge"]').exists()).toBe(false)
   })
+})
+
+it('shows the listening port in the Type column', () => {
+  const badge = mountRow(makeService({ status: 'loaded', socketActivation: { status: 'enabled', port: '2222' } }))
+    .get('[data-testid="socket-badge"]')
+  expect(badge.text()).toBe('Socket 2222')
+  expect(badge.attributes('title')).toBe('Port 2222 on all interfaces')
 })

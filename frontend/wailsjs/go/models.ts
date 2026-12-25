@@ -168,6 +168,24 @@ export namespace launchctl {
 		    return a;
 		}
 	}
+	export class SocketActivation {
+	    status: string;
+	    port?: string;
+	    address?: string;
+	    cloneFrom?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SocketActivation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.status = source["status"];
+	        this.port = source["port"];
+	        this.address = source["address"];
+	        this.cloneFrom = source["cloneFrom"];
+	    }
+	}
 	export class Service {
 	    name: string;
 	    label: string;
@@ -185,6 +203,7 @@ export namespace launchctl {
 	    stderrPath?: string;
 	    wakeSystem: boolean;
 	    abandonProcessGroup: boolean;
+	    socketActivation: SocketActivation;
 	    workingDirectory?: string;
 	    type: string;
 	    readOnly: boolean;
@@ -213,6 +232,7 @@ export namespace launchctl {
 	        this.stderrPath = source["stderrPath"];
 	        this.wakeSystem = source["wakeSystem"];
 	        this.abandonProcessGroup = source["abandonProcessGroup"];
+	        this.socketActivation = this.convertValues(source["socketActivation"], SocketActivation);
 	        this.workingDirectory = source["workingDirectory"];
 	        this.type = source["type"];
 	        this.readOnly = source["readOnly"];
@@ -249,6 +269,7 @@ export namespace launchctl {
 	    environment?: Record<string, string>;
 	    wakeSystem: boolean;
 	    abandonProcessGroup: boolean;
+	    socketActivation: SocketActivation;
 	    stdoutPath?: string;
 	    stderrPath?: string;
 	    workingDirectory?: string;
@@ -269,6 +290,7 @@ export namespace launchctl {
 	        this.environment = source["environment"];
 	        this.wakeSystem = source["wakeSystem"];
 	        this.abandonProcessGroup = source["abandonProcessGroup"];
+	        this.socketActivation = this.convertValues(source["socketActivation"], SocketActivation);
 	        this.stdoutPath = source["stdoutPath"];
 	        this.stderrPath = source["stderrPath"];
 	        this.workingDirectory = source["workingDirectory"];

@@ -17,6 +17,15 @@
 
       <!-- Form -->
       <form class="p-6 space-y-4 overflow-y-auto max-h-[60vh]" @submit.prevent="handleSubmit">
+        <!-- At the top so it is seen before submitting: everything but Label is prefilled. -->
+        <p
+          v-if="prefill?.socketActivation?.status === 'unsupported'"
+          class="text-xs text-yellow-400"
+          data-testid="socket-clone-warning"
+        >
+          The socket settings of the service you are copying do not fit this form and will not be copied. The new service will not listen on its sockets.
+        </p>
+
         <!-- Label -->
         <div>
           <label class="block text-sm text-gray-400 mb-1">Service Label *</label>
@@ -130,11 +139,17 @@
           v-model:abandon-process-group="abandonProcessGroup"
         />
 
+        <!-- Socket Activation -->
+        <SocketActivationForm
+          v-model="socketActivation"
+          :launch-policy="launchPolicy"
+          :source-port="prefill?.socketActivation?.port"
+        />
         <!-- Log Paths (Auto-generated) -->
         <div v-if="form.label">
           <label class="block text-sm text-gray-400 mb-1">Log Paths</label>
           <div class="space-y-1">
-            <div class="px-3 py-2 bg-surface-500 rounded text-gray-400 text-sm font-mono truncate">
+            <div v-if="socketActivation.status !== 'enabled'" class="px-3 py-2 bg-surface-500 rounded text-gray-400 text-sm font-mono truncate">
               stdout: {{ logPaths.stdout }}
             </div>
             <div class="px-3 py-2 bg-surface-500 rounded text-gray-400 text-sm font-mono truncate">
@@ -158,7 +173,7 @@
           Cancel
         </button>
         <button
-          :disabled="loading || !form.label || !hasProgramOrArguments(form.program, argumentsText)"
+          :disabled="loading || !canSubmit"
           class="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white rounded transition-colors"
           @click="handleSubmit"
         >
@@ -171,13 +186,15 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import type { ServiceConfig, ScheduleConfig, KeepAliveConfig } from '~/types/wails.d'
+import type { ServiceConfig, ScheduleConfig, KeepAliveConfig, SocketActivation } from '~/types/wails.d'
 import { parseShellArgs, serializeShellArgs } from '~/utils/shell-args'
 import { composeLogPaths } from '~/utils/logPaths'
 import { hasProgramOrArguments, PROGRAM_PATH_HINT } from '~/utils/serviceValidation'
 import { useSettings } from '~/composables/useSettings'
 import LaunchPolicyForm from '~/components/LaunchPolicyForm.vue'
 import ScheduleForm from '~/components/ScheduleForm.vue'
+import SocketActivationForm from '~/components/SocketActivationForm.vue'
+import { disabledSocketActivation, socketPortError } from '~/utils/socketActivation'
 import {
   applyLaunchPolicy,
   cloneKeepAlive,
@@ -219,6 +236,12 @@ const envVisibility = reactive(new Set<number>())
 const schedule = ref<ScheduleConfig | undefined>(undefined)
 const wakeSystem = ref(false)
 const abandonProcessGroup = ref(false)
+const socketActivation = ref<SocketActivation>(disabledSocketActivation())
+const canSubmit = computed(() =>
+  !!form.label
+  && hasProgramOrArguments(form.program, argumentsText.value)
+  && !socketPortError(socketActivation.value, props.prefill?.socketActivation?.port),
+)
 const loading = ref(false)
 const error = ref('')
 
@@ -252,6 +275,10 @@ function initFormState(source?: ServiceConfig | null) {
   schedule.value = source?.schedule ? { ...source.schedule } : undefined
   wakeSystem.value = source?.wakeSystem ?? false
   abandonProcessGroup.value = source?.abandonProcessGroup ?? false
+  // Two loaded jobs cannot share a port, so a clone starts with it empty.
+  socketActivation.value = source?.socketActivation?.status === 'enabled'
+    ? { ...source.socketActivation, port: '' }
+    : disabledSocketActivation()
   error.value = ''
 }
 
@@ -298,7 +325,7 @@ const logPaths = computed(() =>
 )
 
 async function handleSubmit() {
-  if (!form.label || !hasProgramOrArguments(form.program, argumentsText.value)) return
+  if (!canSubmit.value) return
 
   loading.value = true
   error.value = ''
@@ -322,7 +349,10 @@ async function handleSubmit() {
       schedule: schedule.value,
       wakeSystem: wakeSystem.value,
       abandonProcessGroup: abandonProcessGroup.value,
-      stdoutPath: logPaths.value.stdout,
+      socketActivation: socketActivation.value,
+      // StandardOutPath would divert the program's replies from the connection
+      // to the log file.
+      stdoutPath: socketActivation.value.status === 'enabled' ? undefined : logPaths.value.stdout,
       stderrPath: logPaths.value.stderr,
     }
 
@@ -337,7 +367,7 @@ async function handleSubmit() {
 
     initFormState()
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : 'Failed to create service'
+    error.value = err instanceof Error ? err.message : String(err)
   } finally {
     loading.value = false
   }

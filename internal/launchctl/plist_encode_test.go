@@ -181,6 +181,7 @@ func TestModeledPlistKeys(t *testing.T) {
 			StderrPath:          "/tmp/err.log",
 			WakeSystem:          true,
 			AbandonProcessGroup: true,
+			SocketActivation:    SocketActivation{Status: SocketEnabled, Port: "2222"},
 			Environment:         map[string]string{"FOO": "bar"},
 			Schedule:            sched,
 		}

@@ -15,6 +15,7 @@ function makeService(overrides: Partial<Service> = {}): Service {
     keepAlive: { enabled: false, mode: '' },
     wakeSystem: false,
     abandonProcessGroup: false,
+    socketActivation: { status: 'disabled' },
     type: 'user',
     readOnly: false,
     plistFormat: 'xml',
@@ -65,5 +66,12 @@ describe('serviceToConfig', () => {
   it('leaves throttleInterval undefined when the source has none', () => {
     const config = serviceToConfig(makeService())
     expect(config.throttleInterval).toBeUndefined()
+  })
+
+  it('carries socket settings with the source to inherit hidden details from', () => {
+    const svc = makeService({ socketActivation: { status: 'enabled', port: '2222', address: '127.0.0.1' } })
+    expect(serviceToConfig(svc).socketActivation).toEqual({
+      status: 'enabled', port: '2222', address: '127.0.0.1', cloneFrom: 'com.example.svc',
+    })
   })
 })

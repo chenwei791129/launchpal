@@ -105,6 +105,7 @@ func (m *readOnlyManager) getWithStatus(name string, statusMap map[string]servic
 	service.ThrottleInterval = pd.ThrottleInterval
 	service.WakeSystem = pd.WakeSystem
 	service.AbandonProcessGroup, _ = pd.AbandonProcessGroup.(bool)
+	service.SocketActivation = parseSocketActivation(pd.Sockets, pd.InetdCompatibility)
 	service.Schedule = parseSchedule(pd.StartCalendarInterval, pd.StartInterval)
 
 	// Resolve status/PID/confidence. For system-domain managers, `launchctl
@@ -120,6 +121,11 @@ func (m *readOnlyManager) getWithStatus(name string, statusMap map[string]servic
 		}
 	}
 	service.Status, service.PID, service.StatusConfidence = DetectSystemServiceStatus(pd, table, uidCache)
+	// A socket-activated daemon normally has no process while it waits for
+	// connections, so the process scan alone would report it as stopped.
+	if service.Status == StatusStopped && service.SocketActivation.Status != SocketDisabled && systemJobLoaded(pd.Label) {
+		service.Status, service.StatusConfidence = StatusLoaded, ConfidenceVerified
+	}
 
 	return service, nil
 }

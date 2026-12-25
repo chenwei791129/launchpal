@@ -1,6 +1,7 @@
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import ServiceDetail from '../[name].vue'
+import type { Service } from '~/types/wails'
 
 const name = 'com.example.worker'
 const service = {
@@ -12,15 +13,15 @@ const service = {
   environment: { FIRST: 'example-a', SECOND: 'example-b' },
 }
 
-async function mountDetail(status = 'running') {
+async function mountDetail(status = 'running', overrides: Partial<Service> = {}) {
   const kickstart = vi.fn()
   const updateService = vi.fn().mockResolvedValue(undefined)
-  const getService = vi.fn().mockResolvedValue({ ...service, status })
+  const getService = vi.fn().mockResolvedValue({ ...service, status, ...overrides })
   vi.stubGlobal('useRoute', () => ({ params: { name }, query: {} }))
   vi.stubGlobal('go', { main: { App: { GetService: getService, KickstartService: kickstart, UpdateService: updateService } } })
   const wrapper = shallowMount(ServiceDetail, {
     global: {
-      stubs: { teleport: true, NuxtLink: true, StatusConfidenceIcon: true, ServiceSummary: true, ServiceLogs: true, CreateServiceModal: true, ScheduleForm: false },
+      stubs: { teleport: true, NuxtLink: true, StatusConfidenceIcon: true, ServiceSummary: true, ServiceLogs: true, CreateServiceModal: true, ScheduleForm: false, SocketActivationForm: false },
     },
   })
   await flushPromises()
@@ -83,6 +84,58 @@ it.each(['running', 'loaded'])('runs and refreshes a %s service', async (status)
     await flushPromises()
     expect(kickstart).toHaveBeenCalledExactlyOnceWith(name)
     expect(getService).toHaveBeenCalledTimes(2)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it.each([
+  { status: 'enabled', port: '2222', address: '127.0.0.1' },
+  { status: 'unsupported' },
+] as const)('submits unchanged socket settings ($status) on an unrelated save', async (socketActivation) => {
+  const { wrapper, updateService } = await mountDetail('loaded', { socketActivation })
+  try {
+    await wrapper.findAll('button').find(button => button.text() === 'Edit')!.trigger('click')
+    expect(wrapper.find('[data-testid="socket-unsupported"]').exists()).toBe(socketActivation.status === 'unsupported')
+    await wrapper.findAll('button').find(button => button.text() === 'Save Changes')!.trigger('click')
+    expect(updateService).toHaveBeenCalledExactlyOnceWith(name, expect.objectContaining({ socketActivation }))
+    await flushPromises()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('blocks saving without a port and shows a backend rejection verbatim', async () => {
+  const { wrapper, updateService } = await mountDetail('loaded', { socketActivation: { status: 'enabled', port: '2222' } })
+  updateService.mockRejectedValue('unknown TCP service name "nope"')
+  try {
+    await wrapper.findAll('button').find(button => button.text() === 'Edit')!.trigger('click')
+    const save = wrapper.findAll('button').find(button => button.text() === 'Save Changes')!
+    await wrapper.get('[data-testid="socket-port"]').setValue('')
+    expect(save.attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-testid="socket-port"]').setValue('nope')
+    await save.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('unknown TCP service name "nope"')
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it.each([
+  { before: 'disabled', stdoutPath: undefined },
+  { before: 'enabled', stdoutPath: '/tmp/example.log' },
+] as const)('drops the stdout path only when socket activation is newly enabled (was $before)', async ({ before, stdoutPath }) => {
+  const { wrapper, updateService } = await mountDetail('loaded', {
+    stdoutPath: '/tmp/example.log', stderrPath: '/tmp/example.err', socketActivation: { status: before, port: '2222' },
+  })
+  try {
+    await wrapper.findAll('button').find(button => button.text() === 'Edit')!.trigger('click')
+    await wrapper.get('[data-testid="socket-enabled"]').setValue(true)
+    await wrapper.findAll('button').find(button => button.text() === 'Save Changes')!.trigger('click')
+    expect(updateService.mock.calls[0]![1]).toMatchObject({ stderrPath: '/tmp/example.err' })
+    expect(updateService.mock.calls[0]![1].stdoutPath).toBe(stdoutPath)
+    await flushPromises()
   } finally {
     wrapper.unmount()
   }

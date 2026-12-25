@@ -141,6 +141,7 @@ func (m *SystemManager) RestorePlist(plistPath string, data []byte) error {
 // causing a 10-second backoff before the next spawn.
 //
 //   - Bootstrap succeeds, RunAtLoad=true → launchd already spawned, done.
+//   - Bootstrap succeeds, socket-activated → launchd is listening, done.
 //   - Bootstrap succeeds, RunAtLoad=false → Kickstart to force spawn.
 //   - Bootstrap fails (already loaded) → Kickstart to ensure running.
 //
@@ -159,9 +160,11 @@ func (m *SystemManager) Start(name string) error {
 	bootstrapErr := c.Bootstrap(ctx, plistPath)
 
 	svc, getErr := m.Get(name)
-	if bootstrapErr == nil && getErr == nil && svc.RunAtLoad {
+	if bootstrapErr == nil && getErr == nil && (svc.RunAtLoad || svc.SocketActivation.Status == SocketEnabled) {
 		// Fresh bootstrap + RunAtLoad=true: launchd will spawn the job on
-		// its own. Kickstarting here would just trigger throttle.
+		// its own. Kickstarting here would just trigger throttle. A
+		// socket-activated job is spawned per connection; kickstarting it
+		// would run the program with no connection to serve.
 		return nil
 	}
 
@@ -245,6 +248,9 @@ func (m *SystemManager) Create(config *ServiceConfig) error {
 	if err := validateSystemSchedule(config.Schedule); err != nil {
 		return err
 	}
+	if err := validateSocketActivation(config.SocketActivation); err != nil {
+		return err
+	}
 	plistPath := filepath.Join(m.basePath, config.Label+".plist")
 	data, err := encodePlist(config)
 	if err != nil {
@@ -281,6 +287,9 @@ func (m *SystemManager) Update(name string, config *ServiceConfig) error {
 		return err
 	}
 	if err := validateSystemSchedule(config.Schedule); err != nil {
+		return err
+	}
+	if err := validateSocketActivation(config.SocketActivation); err != nil {
 		return err
 	}
 	plistPath := filepath.Join(m.basePath, name+".plist")

@@ -6,9 +6,9 @@ import type { Service } from '~/types/wails'
 // branch in the predicate.
 export type StatusFilterValue = Service['status']
 
-// TypeFilterValue names a launch-policy bucket. 'none' is the negation of the
-// other three rather than a field of its own.
-export type TypeFilterValue = 'scheduled' | 'keepAlive' | 'runAtLoad' | 'none'
+// TypeFilterValue names a launch bucket. 'none' is the negation of all the
+// others rather than a field of its own.
+export type TypeFilterValue = 'socket' | 'scheduled' | 'keepAlive' | 'runAtLoad' | 'none'
 
 export interface FilterOption<T extends string> {
   value: T
@@ -22,12 +22,13 @@ export const STATUS_FILTER_OPTIONS: readonly FilterOption<StatusFilterValue>[] =
   { value: 'unknown', label: 'Unknown' },
 ]
 
-// The first three options mirror the launch-policy badges ServiceRow renders in
+// All options but None mirror the launch-policy badges ServiceRow renders in
 // the Type column, so a filter selection never contradicts the badge the user
-// sees. The badge picks one label by precedence (schedule > keepAlive >
-// runAtLoad); the filter instead matches every option that applies, so a
+// sees. The badge picks one label by precedence (socket > schedule >
+// keepAlive > runAtLoad); the filter instead matches every option that applies, so a
 // scheduled + runAtLoad service is found under either.
 export const TYPE_FILTER_OPTIONS: readonly FilterOption<TypeFilterValue>[] = [
+  { value: 'socket', label: 'Socket' },
   { value: 'scheduled', label: 'Scheduled' },
   { value: 'keepAlive', label: 'KeepAlive' },
   { value: 'runAtLoad', label: 'RunAtLoad' },
@@ -62,6 +63,7 @@ export function matchesTypeFilter(
 ): boolean {
   if (typeFilter.length === 0) return true
 
+  const socket = (service.socketActivation?.status ?? 'disabled') !== 'disabled'
   const scheduled = service.schedule !== undefined && service.schedule !== null
   // A Keep Alive service carries runAtLoad === false because launchd implies
   // RunAtLoad from KeepAlive — without this bucket it would fall into None.
@@ -70,10 +72,11 @@ export function matchesTypeFilter(
 
   return typeFilter.some((option) => {
     switch (option) {
+      case 'socket': return socket
       case 'scheduled': return scheduled
       case 'keepAlive': return keepAlive
       case 'runAtLoad': return runAtLoad
-      case 'none': return !scheduled && !keepAlive && !runAtLoad
+      case 'none': return !socket && !scheduled && !keepAlive && !runAtLoad
     }
   })
 }

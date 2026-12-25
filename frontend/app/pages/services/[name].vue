@@ -283,6 +283,12 @@
               v-model:abandon-process-group="editAbandonProcessGroup"
             />
 
+            <!-- Socket Activation -->
+            <SocketActivationForm
+              v-model="editSocketActivation"
+              :launch-policy="editLaunchPolicy"
+            />
+
             <!-- Save button -->
             <div class="flex items-center gap-3 pt-2">
               <button
@@ -292,7 +298,7 @@
               >
                 {{ saving ? 'Saving...' : 'Save Changes' }}
               </button>
-              <p v-if="!canSaveEdit" class="text-red-400 text-sm">Program Path and Arguments cannot both be empty.</p>
+              <p v-if="!hasEditCommand" class="text-red-400 text-sm">Program Path and Arguments cannot both be empty.</p>
               <p v-else-if="saveError" class="text-red-400 text-sm">{{ saveError }}</p>
               <p v-else-if="saveSuccess" class="text-green-400 text-sm">Saved successfully!</p>
             </div>
@@ -373,7 +379,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Service, ServiceConfig, ScheduleConfig, KeepAliveConfig } from '~/types/wails'
+import type { Service, ServiceConfig, ScheduleConfig, KeepAliveConfig, SocketActivation } from '~/types/wails'
 import { highlightCode } from '~/composables/useHighlighter'
 import { useAdminMode } from '~/composables/useAdminMode'
 import { parseShellArgs, serializeShellArgs } from '~/utils/shell-args'
@@ -381,6 +387,8 @@ import { hasProgramOrArguments, PROGRAM_PATH_HINT } from '~/utils/serviceValidat
 import { serviceToConfig } from '~/utils/serviceToConfig'
 import LaunchPolicyForm from '~/components/LaunchPolicyForm.vue'
 import ScheduleForm from '~/components/ScheduleForm.vue'
+import SocketActivationForm from '~/components/SocketActivationForm.vue'
+import { disabledSocketActivation, socketPortError } from '~/utils/socketActivation'
 import {
   applyLaunchPolicy,
   cloneKeepAlive,
@@ -649,12 +657,14 @@ function removeEditEnvVar(index: number) {
 const editSchedule = ref<ScheduleConfig | undefined>(undefined)
 const editWakeSystem = ref(false)
 const editAbandonProcessGroup = ref(false)
+const editSocketActivation = ref<SocketActivation>(disabledSocketActivation())
+const hasEditCommand = computed(() => hasProgramOrArguments(editForm.program, editArgumentsText.value))
 const saving = ref(false)
 const saveError = ref('')
 const saveSuccess = ref(false)
 
 const canSaveEdit = computed(() =>
-  hasProgramOrArguments(editForm.program, editArgumentsText.value),
+  hasEditCommand.value && !socketPortError(editSocketActivation.value),
 )
 
 function populateEditForm() {
@@ -681,6 +691,7 @@ function populateEditForm() {
   editSchedule.value = service.value.schedule ? { ...service.value.schedule } : undefined
   editWakeSystem.value = service.value.wakeSystem ?? false
   editAbandonProcessGroup.value = service.value.abandonProcessGroup ?? false
+  editSocketActivation.value = { ...(service.value.socketActivation ?? disabledSocketActivation()) }
 }
 
 async function handleSave() {
@@ -698,6 +709,10 @@ async function handleSave() {
       }
     }
 
+    // StandardOutPath would divert the program's replies from the connection to
+    // the log file, so newly enabling socket activation drops it.
+    const socketNewlyEnabled = editSocketActivation.value.status === 'enabled'
+      && service.value.socketActivation?.status !== 'enabled'
     const policy = applyLaunchPolicy(editLaunchPolicy.value, editKeepAlive.value)
     const config: ServiceConfig = {
       label: service.value.label,
@@ -711,7 +726,8 @@ async function handleSave() {
       schedule: editSchedule.value,
       wakeSystem: editWakeSystem.value,
       abandonProcessGroup: editAbandonProcessGroup.value,
-      stdoutPath: service.value.stdoutPath,
+      socketActivation: editSocketActivation.value,
+      stdoutPath: socketNewlyEnabled ? undefined : service.value.stdoutPath,
       stderrPath: service.value.stderrPath,
     }
 
@@ -724,7 +740,7 @@ async function handleSave() {
     setTimeout(() => { saveSuccess.value = false }, 3000)
     await loadService()
   } catch (e: unknown) {
-    saveError.value = e instanceof Error ? e.message : 'Failed to save changes'
+    saveError.value = e instanceof Error ? e.message : String(e)
   } finally {
     saving.value = false
   }
