@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.0](https://github.com/chenwei791129/launchpal/compare/v1.23.0...v1.24.0) (2026-12-26)
+
+
+### Features
+
+* add Socket Activation to the create and edit forms ([#83](https://github.com/chenwei791129/launchpal/issues/83)) ([423442e](https://github.com/chenwei791129/launchpal/commit/423442e9bb0eb4ebe3574d0fca03a2a20ba6c588)), refs [#79](https://github.com/chenwei791129/launchpal/issues/79)
+
 ## [1.23.0](https://github.com/chenwei791129/launchpal/compare/v1.22.0...v1.23.0) (2026-11-23)
 
 
