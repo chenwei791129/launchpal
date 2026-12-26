@@ -108,6 +108,10 @@ func parseSocketActivation(sockets, inetd any) SocketActivation {
 				sa.Port = s
 			case "SockNodeName":
 				sa.Address = s
+			case "SockType":
+				if s != "stream" { // An explicit "stream" just spells out the default.
+					return unsupported
+				}
 			default:
 				return unsupported
 			}
@@ -139,15 +143,19 @@ func sameSocketPort(a, b string) bool {
 	return errA == nil && errB == nil && portA == portB
 }
 
-// inheritSocketDetails copies the socket name and hidden inetdCompatibility
-// sub-keys from a source already parsed as SocketEnabled.
+// inheritSocketDetails copies the socket name, an explicit SockType and hidden
+// inetdCompatibility sub-keys from a source already parsed as SocketEnabled.
 func inheritSocketDetails(dst, src map[string]any) {
 	sockets, ok := dst[socketsKey].(map[string]any)
 	if !ok {
 		return // The form disabled socket activation.
 	}
-	for name := range src[socketsKey].(map[string]any) {
-		dst[socketsKey] = map[string]any{name: sockets[defaultSocketName]}
+	socket := maps.Clone(sockets[defaultSocketName].(map[string]any))
+	for name, original := range src[socketsKey].(map[string]any) {
+		if sockType, ok := original.(map[string]any)["SockType"]; ok {
+			socket["SockType"] = sockType
+		}
+		dst[socketsKey] = map[string]any{name: socket}
 	}
 	dst[inetdKey] = maps.Clone(src[inetdKey].(map[string]any))
 }

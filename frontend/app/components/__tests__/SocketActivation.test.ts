@@ -40,14 +40,14 @@ async function open(socketActivation?: SocketActivation) {
 
 const submit = () => wrapper.findAll('button').find(b => b.text() === 'Create Service')!
 const port = () => wrapper.get<HTMLInputElement>('[data-testid="socket-port"]')
+const policy = (name: string) => wrapper.get<HTMLInputElement>(`[data-testid="launch-policy-${name}"]`)
 
 describe('socket activation in the create form', () => {
-  it('is off by default, and suggests On Demand once enabled', async () => {
+  it('is off by default, and selects On Demand once enabled', async () => {
     await open()
     expect(wrapper.find('[data-testid="socket-port"]').exists()).toBe(false)
     await wrapper.get('[data-testid="socket-enabled"]').setValue(true)
-    expect(wrapper.find('[data-testid="socket-policy-hint"]').exists()).toBe(true)
-    await wrapper.get('[data-testid="launch-policy-onDemand"]').setValue()
+    expect(policy('onDemand').element.checked).toBe(true)
     expect(wrapper.find('[data-testid="socket-policy-hint"]').exists()).toBe(false)
     for (const invalid of ['', '0', '65536']) {
       await port().setValue(invalid)
@@ -61,6 +61,15 @@ describe('socket activation in the create form', () => {
       stdoutPath: undefined,
       stderrPath: '~/Library/Logs/com.example.new/stderr.log',
     }))
+  })
+
+  it('restores the previous launch policy when socket activation is disabled', async () => {
+    await open()
+    await policy('keepAlive').setValue()
+    const socketToggle = wrapper.get('[data-testid="socket-enabled"]')
+    await socketToggle.setValue(true)
+    await socketToggle.setValue(false)
+    expect(policy('keepAlive').element.checked).toBe(true)
   })
 
   it('requires a clone to use a different port and keeps the rest', async () => {

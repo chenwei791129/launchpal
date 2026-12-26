@@ -141,9 +141,10 @@
 
         <!-- Socket Activation -->
         <SocketActivationForm
-          v-model="socketActivation"
+          :model-value="socketActivation"
           :launch-policy="launchPolicy"
           :source-port="prefill?.socketActivation?.port"
+          @update:model-value="updateSocketActivation"
         />
         <!-- Log Paths (Auto-generated) -->
         <div v-if="form.label">
@@ -245,6 +246,24 @@ const canSubmit = computed(() =>
 const loading = ref(false)
 const error = ref('')
 
+let policyBeforeSocket: LaunchPolicy | undefined
+
+function updateSocketActivation(next: SocketActivation) {
+  const wasEnabled = socketActivation.value.status === 'enabled'
+  const isEnabled = next.status === 'enabled'
+  socketActivation.value = next
+  if (wasEnabled === isEnabled) return
+
+  // On Demand avoids starting without a connection. Restore the previous
+  // policy only if the user left On Demand selected.
+  if (isEnabled) {
+    policyBeforeSocket = launchPolicy.value
+    launchPolicy.value = 'onDemand'
+  } else if (policyBeforeSocket && launchPolicy.value === 'onDemand') {
+    launchPolicy.value = policyBeforeSocket
+  }
+}
+
 // When `source` is provided, the form mirrors the clone source but forces
 // `label` empty (user must pick a new identifier). The launch policy follows
 // the clone rule: a Keep Alive source is preserved, anything else defaults to
@@ -279,6 +298,7 @@ function initFormState(source?: ServiceConfig | null) {
   socketActivation.value = source?.socketActivation?.status === 'enabled'
     ? { ...source.socketActivation, port: '' }
     : disabledSocketActivation()
+  policyBeforeSocket = undefined
   error.value = ''
 }
 

@@ -41,6 +41,8 @@ func TestParseSocketActivation(t *testing.T) {
 		{"absent", nil, nil, SocketActivation{Status: SocketDisabled}},
 		{"port", tcp, inetd, SocketActivation{Status: SocketEnabled, Port: "2222"}},
 		{"name and address", dict{"ssh": dict{"SockServiceName": "ssh", "SockNodeName": "::1"}}, inetd, SocketActivation{Status: SocketEnabled, Port: "ssh", Address: "::1"}},
+		{"explicit TCP", listener(dict{"SockServiceName": "2222", "SockType": "stream"}), inetd, SocketActivation{Status: SocketEnabled, Port: "2222"}},
+		{"UDP", listener(dict{"SockServiceName": "2222", "SockType": "dgram"}), inetd, unsupported},
 		{"launch_activate_socket job", tcp, nil, unsupported},
 		{"inetd without sockets", nil, inetd, unsupported},
 		{"wait mode", tcp, dict{"Wait": true}, unsupported},
@@ -94,7 +96,7 @@ func TestValidateSocketActivation(t *testing.T) {
 func TestSocketActivationUpdate(t *testing.T) {
 	const label = "com.example.socket"
 	supported := dict{
-		"Sockets":            dict{"Custom": dict{"SockServiceName": "2222", "SockNodeName": "127.0.0.1"}},
+		"Sockets":            dict{"Custom": dict{"SockServiceName": "2222", "SockNodeName": "127.0.0.1", "SockType": "stream"}},
 		"inetdCompatibility": dict{"Wait": false, "Instances": uint64(42)},
 	}
 	unsupported := dict{"Sockets": dict{"Listeners": dict{"SockServiceName": "ssh", "Bonjour": []any{"ssh"}}}}
@@ -107,7 +109,7 @@ func TestSocketActivationUpdate(t *testing.T) {
 		{"enable", nil, SocketActivation{Status: SocketEnabled, Port: "2222"},
 			dict{"Listeners": dict{"SockServiceName": "2222"}}, dict{"Wait": false}},
 		{"edit keeps hidden details", supported, SocketActivation{Status: SocketEnabled, Port: "2223"},
-			dict{"Custom": dict{"SockServiceName": "2223"}}, dict{"Wait": false, "Instances": uint64(42)}},
+			dict{"Custom": dict{"SockServiceName": "2223", "SockType": "stream"}}, dict{"Wait": false, "Instances": uint64(42)}},
 		{"disable", supported, SocketActivation{Status: SocketDisabled}, nil, nil},
 		{"unsupported is untouched", unsupported, SocketActivation{Status: SocketUnsupported}, unsupported["Sockets"], nil},
 	} {
@@ -145,7 +147,7 @@ func TestSocketActivationUpdate(t *testing.T) {
 func TestSocketActivationClone(t *testing.T) {
 	dir := t.TempDir()
 	writeTestPlist(t, dir, "com.example.source", dict{
-		"Sockets":            dict{"Custom": dict{"SockServiceName": "2222"}},
+		"Sockets":            dict{"Custom": dict{"SockServiceName": "2222", "SockType": "stream"}},
 		"inetdCompatibility": dict{"Wait": false, "Instances": 42},
 	})
 	m := &UserManager{launchAgentsPath: dir}
@@ -158,7 +160,7 @@ func TestSocketActivationClone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (dict{"Custom": dict{"SockServiceName": "2223"}}); !reflect.DeepEqual(got["Sockets"], want) {
+	if want := (dict{"Custom": dict{"SockServiceName": "2223", "SockType": "stream"}}); !reflect.DeepEqual(got["Sockets"], want) {
 		t.Errorf("Sockets = %v, want %v", got["Sockets"], want)
 	}
 	if want := (dict{"Wait": false, "Instances": uint64(42)}); !reflect.DeepEqual(got["inetdCompatibility"], want) {
