@@ -42,6 +42,7 @@ const EditHost = defineComponent({
         throttleInterval: editThrottleInterval.value,
         wakeSystem: props.service.wakeSystem,
         abandonProcessGroup: props.service.abandonProcessGroup,
+        socketActivation: props.service.socketActivation,
       }
     }
 
@@ -72,6 +73,7 @@ function makeService(overrides: Partial<Service> = {}): Service {
     keepAlive: emptyKeepAlive(),
     wakeSystem: false,
     abandonProcessGroup: false,
+    socketActivation: { status: 'disabled' },
     type: 'user',
     readOnly: false,
     plistFormat: 'xml',

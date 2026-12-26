@@ -89,6 +89,10 @@
         <label class="text-xs text-gray-400 uppercase tracking-wider">Abandon Process Group</label>
         <p class="text-gray-100 mt-1" data-testid="abandon-process-group-summary">{{ service.abandonProcessGroup ? 'Yes' : 'No' }}</p>
       </div>
+      <div>
+        <label class="text-xs text-gray-400 uppercase tracking-wider">Socket Activation</label>
+        <p class="text-gray-100 mt-1" data-testid="socket-activation-summary">{{ describeSocketActivation(service.socketActivation) }}</p>
+      </div>
       <div v-if="service.throttleInterval !== undefined">
         <label class="text-xs text-gray-400 uppercase tracking-wider">Throttle Interval</label>
         <p class="text-gray-100 mt-1" data-testid="throttle-interval">{{ service.throttleInterval }}s</p>
@@ -185,6 +189,7 @@
 <script setup lang="ts">
 import type { Service } from '~/types/wails'
 import { serializeShellArgs } from '~/utils/shell-args'
+import { describeSocketActivation } from '~/utils/socketActivation'
 import { RevealInFinder } from '../../wailsjs/go/main/App'
 import { getNextOccurrences, formatDateTime, WEEKDAY_NAMES } from '~/composables/useNextOccurrences'
 

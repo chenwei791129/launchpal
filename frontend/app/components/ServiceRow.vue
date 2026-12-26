@@ -33,10 +33,18 @@
       <div class="text-xs text-gray-500 truncate">{{ service.path }}</div>
     </div>
 
-    <!-- Schedule badge -->
+    <!-- Type badge -->
     <div class="w-24 shrink-0 text-center">
       <span
-        v-if="service.schedule"
+        v-if="service.socketActivation && service.socketActivation.status !== 'disabled'"
+        class="inline-block align-middle max-w-full truncate px-2 py-0.5 rounded text-xs bg-teal-600/20 text-teal-400"
+        :title="describeSocketActivation(service.socketActivation)"
+        data-testid="socket-badge"
+      >
+        Socket {{ service.socketActivation.port }}
+      </span>
+      <span
+        v-else-if="service.schedule"
         class="inline-flex items-center px-2 py-0.5 rounded text-xs bg-purple-600/20 text-purple-400"
       >
         <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -119,6 +127,7 @@
 import { computed } from 'vue'
 import type { Service } from '~/types/wails'
 import { useAdminMode } from '~/composables/useAdminMode'
+import { describeSocketActivation } from '~/utils/socketActivation'
 
 const props = defineProps<{
   service: Service

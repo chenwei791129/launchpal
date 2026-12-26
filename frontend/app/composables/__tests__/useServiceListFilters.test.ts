@@ -13,6 +13,7 @@ function svc(overrides: Partial<Service> = {}): Service {
     keepAlive: { enabled: false, mode: '' },
     wakeSystem: false,
     abandonProcessGroup: false,
+    socketActivation: { status: 'disabled' },
     type: 'user',
     readOnly: false,
     plistFormat: 'xml',

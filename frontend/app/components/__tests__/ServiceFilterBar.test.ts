@@ -53,10 +53,10 @@ describe('ServiceFilterBar — dropdown options', () => {
     expect(menu.text()).toContain('Unknown')
   })
 
-  it('renders the four Type options, including KeepAlive', async () => {
+  it('renders the Type options, including KeepAlive and Socket', async () => {
     const { wrapper } = mountBar()
     await wrapper.find('[data-testid="type-filter-trigger"]').trigger('click')
-    for (const v of ['scheduled', 'keepAlive', 'runAtLoad', 'none']) {
+    for (const v of ['socket', 'scheduled', 'keepAlive', 'runAtLoad', 'none']) {
       expect(wrapper.find(`[data-testid="type-option-${v}"]`).exists()).toBe(true)
     }
     expect(wrapper.find('[data-testid="type-filter-menu"]').text()).toContain('KeepAlive')

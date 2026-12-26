@@ -455,6 +455,7 @@ describe('CreateServiceModal — settings integration', () => {
       keepAlive: { enabled: true, mode: 'boolean' },
       wakeSystem: true,
       abandonProcessGroup: true,
+      socketActivation: { status: 'disabled' },
       schedule: { interval: 60 },
       environment: { LOG_LEVEL: 'debug', API_KEY: 'secret' },
       workingDirectory: '/Users/dev/project',
@@ -506,6 +507,7 @@ describe('CreateServiceModal — settings integration', () => {
       keepAlive: { enabled: false, mode: '' },
       wakeSystem: false,
       abandonProcessGroup: false,
+      socketActivation: { status: 'disabled' },
       workingDirectory: '/tmp/alpha',
     }
     const second: ServiceConfig = {
@@ -516,6 +518,7 @@ describe('CreateServiceModal — settings integration', () => {
       keepAlive: { enabled: true, mode: 'boolean' },
       wakeSystem: false,
       abandonProcessGroup: false,
+      socketActivation: { status: 'disabled' },
       workingDirectory: '/tmp/beta',
     }
     const mod = await import('../CreateServiceModal.vue')
@@ -603,6 +606,7 @@ describe('CreateServiceModal — settings integration', () => {
       keepAlive: { enabled: true, mode: 'boolean' },
       wakeSystem: false,
       abandonProcessGroup: false,
+      socketActivation: { status: 'disabled' },
       schedule: { interval: 60 },
       environment: { LOG_LEVEL: 'debug' },
       workingDirectory: '/Users/dev/project',
@@ -646,6 +650,7 @@ describe('CreateServiceModal — settings integration', () => {
       keepAlive: { enabled: false, mode: '' },
       wakeSystem: false,
       abandonProcessGroup: false,
+      socketActivation: { status: 'disabled' },
     }
     const mod = await import('../CreateServiceModal.vue')
     const wrapper = mount(mod.default, {
@@ -689,6 +694,7 @@ describe('CreateServiceModal — settings integration', () => {
       },
       wakeSystem: false,
       abandonProcessGroup: false,
+      socketActivation: { status: 'disabled' },
     }
     const mod = await import('../CreateServiceModal.vue')
     const wrapper = mount(mod.default, {

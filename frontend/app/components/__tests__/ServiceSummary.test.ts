@@ -36,6 +36,7 @@ const makeService = (environment?: Record<string, string>, overrides: Partial<Se
   keepAlive: { enabled: false, mode: '' },
   wakeSystem: false,
   abandonProcessGroup: false,
+  socketActivation: { status: 'disabled' },
   type: 'user',
   readOnly: false,
   plistFormat: 'xml',

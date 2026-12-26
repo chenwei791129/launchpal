@@ -30,6 +30,7 @@ type Service struct {
 	StderrPath          string            `json:"stderrPath,omitempty"`
 	WakeSystem          bool              `json:"wakeSystem"`
 	AbandonProcessGroup bool              `json:"abandonProcessGroup"`
+	SocketActivation    SocketActivation  `json:"socketActivation"`
 	WorkingDir          string            `json:"workingDirectory,omitempty"`
 	Type                string            `json:"type"`             // "user", "system", "apple-system"
 	ReadOnly            bool              `json:"readOnly"`         // true for system services
@@ -64,6 +65,7 @@ type ServiceConfig struct {
 	Environment         map[string]string `json:"environment,omitempty"`
 	WakeSystem          bool              `json:"wakeSystem"`
 	AbandonProcessGroup bool              `json:"abandonProcessGroup"`
+	SocketActivation    SocketActivation  `json:"socketActivation"`
 	StdoutPath          string            `json:"stdoutPath,omitempty"`
 	StderrPath          string            `json:"stderrPath,omitempty"`
 	WorkingDir          string            `json:"workingDirectory,omitempty"`

@@ -15,8 +15,19 @@ export interface KeepAliveConfig {
   otherJobEnabled?: Record<string, boolean>
 }
 
+// SocketActivation covers one TCP listener with one process per connection.
+// `unsupported` marks Sockets / inetdCompatibility content the form cannot
+// represent; the backend keeps it verbatim on update.
+export interface SocketActivation {
+  status: 'disabled' | 'enabled' | 'unsupported'
+  port?: string
+  address?: string
+  cloneFrom?: string
+}
+
 export interface Service {
   abandonProcessGroup: boolean
+  socketActivation: SocketActivation
   name: string
   label: string
   status: 'running' | 'stopped' | 'unknown' | 'loaded'
@@ -85,6 +96,7 @@ export interface Backup {
 
 export interface ServiceConfig {
   abandonProcessGroup: boolean
+  socketActivation: SocketActivation
   label: string
   program?: string
   arguments?: string[]

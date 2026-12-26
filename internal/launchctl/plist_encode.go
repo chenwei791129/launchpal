@@ -32,6 +32,8 @@ var modeledPlistKeys = map[string]bool{
 	"EnvironmentVariables":  true,
 	"StartInterval":         true,
 	"StartCalendarInterval": true,
+	socketsKey:              true,
+	inetdKey:                true,
 }
 
 // BuildPlistDict converts a ServiceConfig into the plist dictionary shape
@@ -86,6 +88,7 @@ func BuildPlistDict(config *ServiceConfig, expandPaths bool) map[string]any {
 			pd["StartCalendarInterval"] = buildCalendarInterval(config.Schedule.Schedules)
 		}
 	}
+	addSocketActivation(pd, config.SocketActivation)
 	return pd
 }
 
@@ -115,7 +118,8 @@ func readPlistMap(path string) (map[string]any, error) {
 // exclusive key the user toggled away from, e.g. StartInterval →
 // StartCalendarInterval — is dropped instead of being inherited back from the
 // existing plist. This keeps modeled keys form-authoritative while preserving
-// everything LaunchPal does not model.
+// everything LaunchPal does not model. The socket keys are the exception:
+// mergeSocketKeys keeps the parts of them the form cannot show.
 func mergeUnmodeledKeys(modeled, existing map[string]any) map[string]any {
 	merged := make(map[string]any, len(existing)+len(modeled))
 	for k, v := range existing {
@@ -125,6 +129,7 @@ func mergeUnmodeledKeys(modeled, existing map[string]any) map[string]any {
 		merged[k] = v
 	}
 	maps.Copy(merged, modeled)
+	mergeSocketKeys(merged, existing)
 	return merged
 }
 
