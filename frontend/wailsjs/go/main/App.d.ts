@@ -4,6 +4,7 @@ import {launchctl} from '../models';
 import {main} from '../models';
 import {plistutil} from '../models';
 import {settings} from '../models';
+import {rotation} from '../models';
 import {backup} from '../models';
 
 export function CheckPermissions():Promise<Record<string, boolean>>;
@@ -12,11 +13,11 @@ export function ClearLogs(arg1:string,arg2:string):Promise<void>;
 
 export function ClearSystemLogs(arg1:string,arg2:string,arg3:string):Promise<void>;
 
-export function CreateService(arg1:launchctl.ServiceConfig):Promise<void>;
+export function CreateService(arg1:launchctl.ServiceConfig):Promise<string>;
 
 export function CreateSystemService(arg1:launchctl.ServiceConfig):Promise<void>;
 
-export function DeleteService(arg1:string):Promise<void>;
+export function DeleteService(arg1:string):Promise<string>;
 
 export function DeleteSystemService(arg1:string,arg2:launchctl.DeleteServiceOptions):Promise<string>;
 
@@ -48,6 +49,10 @@ export function GetSystemPlist(arg1:string,arg2:string):Promise<string>;
 
 export function GetSystemService(arg1:string,arg2:string):Promise<launchctl.Service>;
 
+export function GetUserRotationInstallation():Promise<rotation.Installation>;
+
+export function GetUserRotationStatus(arg1:string,arg2:string):Promise<rotation.Status>;
+
 export function GetVersion():Promise<string>;
 
 export function KickstartService(arg1:string):Promise<void>;
@@ -66,7 +71,7 @@ export function RestartService(arg1:string):Promise<void>;
 
 export function RestartSystemService(arg1:string):Promise<void>;
 
-export function RestoreBackup(arg1:string,arg2:string):Promise<void>;
+export function RestoreBackup(arg1:string,arg2:string):Promise<string>;
 
 export function RevealInFinder(arg1:string):Promise<void>;
 
@@ -78,7 +83,11 @@ export function StopService(arg1:string):Promise<void>;
 
 export function StopSystemService(arg1:string):Promise<void>;
 
-export function UpdateService(arg1:string,arg2:launchctl.ServiceConfig):Promise<void>;
+export function SyncUserRotation():Promise<void>;
+
+export function UninstallUserRotation():Promise<void>;
+
+export function UpdateService(arg1:string,arg2:launchctl.ServiceConfig):Promise<string>;
 
 export function UpdateSettings(arg1:settings.Settings):Promise<void>;
 

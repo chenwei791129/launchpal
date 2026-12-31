@@ -259,6 +259,7 @@ export namespace launchctl {
 		}
 	}
 	export class ServiceConfig {
+	    rotateLogs?: boolean;
 	    label: string;
 	    program?: string;
 	    arguments?: string[];
@@ -280,6 +281,7 @@ export namespace launchctl {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.rotateLogs = source["rotateLogs"];
 	        this.label = source["label"];
 	        this.program = source["program"];
 	        this.arguments = source["arguments"];
@@ -352,6 +354,49 @@ export namespace plistutil {
 	        this.data = source["data"];
 	        this.format = source["format"];
 	        this.convertFailed = source["convertFailed"];
+	    }
+	}
+
+}
+
+export namespace rotation {
+
+	export class Installation {
+	    count: number;
+	    pending: boolean;
+	    error: string;
+
+	    static createFrom(source: any = {}) {
+	        return new Installation(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.count = source["count"];
+	        this.pending = source["pending"];
+	        this.error = source["error"];
+	    }
+	}
+	export class Status {
+	    enabled: boolean;
+	    shared: boolean;
+	    state: string;
+	    lastCheck: string;
+	    lastRotation: string;
+	    error: string;
+
+	    static createFrom(source: any = {}) {
+	        return new Status(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.shared = source["shared"];
+	        this.state = source["state"];
+	        this.lastCheck = source["lastCheck"];
+	        this.lastRotation = source["lastRotation"];
+	        this.error = source["error"];
 	    }
 	}
 

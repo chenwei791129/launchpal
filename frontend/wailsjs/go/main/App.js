@@ -86,6 +86,14 @@ export function GetSystemService(arg1, arg2) {
   return window['go']['main']['App']['GetSystemService'](arg1, arg2);
 }
 
+export function GetUserRotationInstallation() {
+  return window['go']['main']['App']['GetUserRotationInstallation']();
+}
+
+export function GetUserRotationStatus(arg1, arg2) {
+  return window['go']['main']['App']['GetUserRotationStatus'](arg1, arg2);
+}
+
 export function GetVersion() {
   return window['go']['main']['App']['GetVersion']();
 }
@@ -144,6 +152,14 @@ export function StopService(arg1) {
 
 export function StopSystemService(arg1) {
   return window['go']['main']['App']['StopSystemService'](arg1);
+}
+
+export function SyncUserRotation() {
+  return window['go']['main']['App']['SyncUserRotation']();
+}
+
+export function UninstallUserRotation() {
+  return window['go']['main']['App']['UninstallUserRotation']();
 }
 
 export function UpdateService(arg1, arg2) {

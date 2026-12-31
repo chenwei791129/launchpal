@@ -162,6 +162,7 @@
 </template>
 
 <script setup lang="ts">
+import { rotationWarning } from '~/composables/rotationWarning'
 import type { Service } from '~/types/wails'
 
 const services = ref<Service[]>([])
@@ -218,7 +219,7 @@ async function confirmDelete() {
 
   try {
     if (window.go?.main?.App?.DeleteService) {
-      await window.go.main.App.DeleteService(serviceToDelete.value.name)
+      rotationWarning.value = await window.go.main.App.DeleteService(serviceToDelete.value.name)
     }
     await loadServices()
   } catch (e) {

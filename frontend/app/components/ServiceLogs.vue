@@ -109,6 +109,15 @@
       <span v-else class="text-gray-500">{{ logType }} · Loading...</span>
     </div>
 
+    <div v-if="serviceType === 'user' && rotation" class="px-4 py-2 border-b border-surface-100 text-xs text-gray-400">
+      <strong :class="{ 'text-red-400': rotation.state === 'Failed' }">Rotation: {{ rotation.state }}</strong>
+      · Service preference: {{ rotation.enabled ? 'On' : 'Off' }}
+      · Hourly at 10 MB (not a limit) · Keep five gzip archives
+      <p>Last check: {{ rotation.lastCheck || '—' }} · Last rotation: {{ rotation.lastRotation || '—' }}</p>
+      <p v-if="rotation.shared">Another service is configured to rotate this file for all writers, even if you opt out.</p>
+      <p v-if="rotation.error" class="text-red-400">{{ rotation.error }}</p>
+    </div>
+
     <!-- Transient feedback row -->
     <div v-if="clearError || clearSuccess" class="px-4 py-2 border-b border-surface-100 text-sm">
       <span v-if="clearError" class="text-red-400">{{ clearError }}</span>
@@ -196,7 +205,7 @@
 
 <script setup lang="ts">
 import { ansiToHtml } from '~/utils/ansiToHtml'
-import type { LogClearStatus, LogsResult } from '~/types/wails'
+import type { LogClearStatus, LogsResult, RotationStatus } from '~/types/wails'
 
 const props = withDefaults(defineProps<{
   serviceName: string
@@ -420,7 +429,22 @@ function stopPolling() {
   }
 }
 
+const rotation = ref<RotationStatus>()
+let rotationSeq = 0
+async function loadRotation() {
+  const seq = ++rotationSeq
+  const get = window.go?.main?.App?.GetUserRotationStatus
+  if (!get || props.serviceType !== 'user') return
+  try {
+    const status = await get(props.serviceName, logType.value)
+    if (seq === rotationSeq) rotation.value = status
+  } catch {
+    if (seq === rotationSeq) rotation.value = undefined
+  }
+}
+
 async function loadLogClearStatus() {
+  loadRotation()
   // Runs for all three service types: apple-system has no Clear button, but
   // the info row above renders this status's path and size for every domain.
   // clearControlState gates the button on serviceType alone, so a populated
@@ -540,6 +564,7 @@ watch(logType, () => {
   // across a stream switch; loadLogs auto-disables it if the new stream is
   // non-ok.
   logs.value = null
+  rotation.value = undefined
   loadLogs()
   loadLogClearStatus()
 })
@@ -550,6 +575,8 @@ watch(autoRefresh, (enabled) => {
 })
 
 watch(() => props.serviceName, () => {
+  rotation.value = undefined
+  loadRotation()
   // Service-to-service navigation reuses this component without remounting
   // (the detail page has no :key on ServiceLogs), so onBeforeUnmount won't
   // fire. Auto-refresh is a choice about the previous service, so reset it and

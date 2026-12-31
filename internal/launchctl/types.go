@@ -55,6 +55,7 @@ type ScheduleConfig struct {
 
 // ServiceConfig is used for creating/updating services
 type ServiceConfig struct {
+	RotateLogs          *bool             `json:"rotateLogs,omitempty"` // User preference only; never written to launchd.
 	Label               string            `json:"label"`
 	Program             string            `json:"program,omitempty"`
 	Arguments           []string          `json:"arguments,omitempty"`

@@ -160,6 +160,8 @@
           <p class="text-xs text-gray-500 mt-1">Log paths are auto-generated based on service label</p>
         </div>
 
+        <RotationPreference v-if="serviceType === 'user'" v-model="rotateLogs" :available="!!form.label" />
+
         <!-- Error Message -->
         <div v-if="error" class="text-red-400 text-sm">{{ error }}</div>
       </form>
@@ -186,6 +188,7 @@
 </template>
 
 <script setup lang="ts">
+import { rotationWarning } from '~/composables/rotationWarning'
 import { computed, reactive, ref, watch } from 'vue'
 import type { ServiceConfig, ScheduleConfig, KeepAliveConfig, SocketActivation } from '~/types/wails.d'
 import { parseShellArgs, serializeShellArgs } from '~/utils/shell-args'
@@ -193,6 +196,7 @@ import { composeLogPaths } from '~/utils/logPaths'
 import { hasProgramOrArguments, PROGRAM_PATH_HINT } from '~/utils/serviceValidation'
 import { useSettings } from '~/composables/useSettings'
 import LaunchPolicyForm from '~/components/LaunchPolicyForm.vue'
+import RotationPreference from '~/components/RotationPreference.vue'
 import ScheduleForm from '~/components/ScheduleForm.vue'
 import SocketActivationForm from '~/components/SocketActivationForm.vue'
 import { disabledSocketActivation, socketPortError } from '~/utils/socketActivation'
@@ -243,6 +247,7 @@ const canSubmit = computed(() =>
   && hasProgramOrArguments(form.program, argumentsText.value)
   && !socketPortError(socketActivation.value, props.prefill?.socketActivation?.port),
 )
+const rotateLogs = ref(true)
 const loading = ref(false)
 const error = ref('')
 
@@ -334,6 +339,7 @@ watch(
       loadSettings().catch(() => {
         // Defaults remain in place; the user can still create a service.
       })
+      rotateLogs.value = props.prefill ? !!props.prefill.rotateLogs : true
       initFormState(props.prefill)
     }
   },
@@ -379,7 +385,8 @@ async function handleSubmit() {
     if (props.serviceType === 'system') {
       await window.go.main.App.CreateSystemService(config)
     } else {
-      await window.go.main.App.CreateService(config)
+      config.rotateLogs = rotateLogs.value
+      rotationWarning.value = await window.go.main.App.CreateService(config)
     }
     const createdLabel = form.label
     emit('created', createdLabel)

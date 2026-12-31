@@ -289,6 +289,11 @@
               :launch-policy="editLaunchPolicy"
             />
 
+            <RotationPreference v-if="serviceType === 'user'" v-model="editRotation" :available="hasLogPath" />
+            <p v-if="serviceType === 'user' && rotationError" class="text-sm text-red-400">
+              Rotation failed: {{ rotationError }}
+            </p>
+
             <!-- Save button -->
             <div class="flex items-center gap-3 pt-2">
               <button
@@ -379,6 +384,7 @@
 </template>
 
 <script setup lang="ts">
+import { rotationWarning } from '~/composables/rotationWarning'
 import type { Service, ServiceConfig, ScheduleConfig, KeepAliveConfig, SocketActivation } from '~/types/wails'
 import { highlightCode } from '~/composables/useHighlighter'
 import { useAdminMode } from '~/composables/useAdminMode'
@@ -386,6 +392,7 @@ import { parseShellArgs, serializeShellArgs } from '~/utils/shell-args'
 import { hasProgramOrArguments, PROGRAM_PATH_HINT } from '~/utils/serviceValidation'
 import { serviceToConfig } from '~/utils/serviceToConfig'
 import LaunchPolicyForm from '~/components/LaunchPolicyForm.vue'
+import RotationPreference from '~/components/RotationPreference.vue'
 import ScheduleForm from '~/components/ScheduleForm.vue'
 import SocketActivationForm from '~/components/SocketActivationForm.vue'
 import { disabledSocketActivation, socketPortError } from '~/utils/socketActivation'
@@ -462,6 +469,12 @@ const backLinkLabel = computed(() => {
   }
 })
 
+const rotationError = ref('')
+const savedRotation = ref(false)
+const editRotation = ref(false)
+const hasLogPath = computed(() => !!(service.value?.stderrPath || (service.value?.stdoutPath
+  && (editSocketActivation.value.status !== 'enabled' || service.value.socketActivation?.status === 'enabled'))))
+
 async function loadService() {
   loading.value = true
   error.value = null
@@ -469,10 +482,13 @@ async function loadService() {
   try {
     const type = serviceType.value
     if (type === 'user') {
-      const [svc, plist] = await Promise.all([
+      const [svc, plist, rotation] = await Promise.all([
         window.go?.main?.App?.GetService?.(name.value),
         window.go?.main?.App?.GetPlist?.(name.value),
+        window.go?.main?.App?.GetUserRotationStatus?.(name.value, 'stdout'),
       ])
+      savedRotation.value = editRotation.value = rotation?.enabled ?? false
+      rotationError.value = rotation?.state === 'Failed' ? rotation.error : ''
       service.value = svc ?? null
       plistContent.value = plist ?? null
     } else {
@@ -571,7 +587,7 @@ const cloneSource = ref<ServiceConfig | null>(null)
 
 function handleCopy() {
   if (!service.value) return
-  cloneSource.value = serviceToConfig(service.value)
+  cloneSource.value = { ...serviceToConfig(service.value), rotateLogs: savedRotation.value }
   showCloneModal.value = true
 }
 
@@ -734,9 +750,10 @@ async function handleSave() {
     if (serviceType.value === 'system') {
       await window.go.main.App.UpdateSystemService(name.value, config)
     } else {
-      await window.go.main.App.UpdateService(name.value, config)
+      config.rotateLogs = hasLogPath.value && editRotation.value
+      rotationWarning.value = await window.go.main.App.UpdateService(name.value, config)
     }
-    saveSuccess.value = true
+    saveSuccess.value = serviceType.value !== 'user' || !rotationWarning.value
     setTimeout(() => { saveSuccess.value = false }, 3000)
     await loadService()
   } catch (e: unknown) {

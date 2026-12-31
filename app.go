@@ -12,6 +12,7 @@ import (
 	"launchpal/internal/backup"
 	"launchpal/internal/launchctl"
 	"launchpal/internal/plistutil"
+	"launchpal/internal/rotation"
 	"launchpal/internal/settings"
 )
 
@@ -24,6 +25,7 @@ type App struct {
 	appleSystemMgr *launchctl.AppleSystemManager
 	backup         *backup.BackupManager
 	admin          *adminModeManager
+	rotation       *rotation.User
 }
 
 // NewApp creates a new App application struct with default version
@@ -36,6 +38,7 @@ func NewAppWithVersion(version string) *App {
 	sysMgr := launchctl.NewSystemManager()
 	return &App{
 		version:        version,
+		rotation:       rotation.NewUser(),
 		manager:        launchctl.NewUserManager(),
 		systemManager:  sysMgr,
 		appleSystemMgr: launchctl.NewAppleSystemManager(),
@@ -51,10 +54,15 @@ func (a *App) GetVersion() string {
 
 // startup is called when the app starts
 func (a *App) startup(ctx context.Context) {
+	a.startupWithSync(ctx, a.rotation.Sync)
+}
+
+func (a *App) startupWithSync(ctx context.Context, syncRotation func() error) {
 	a.ctx = ctx
 	// Wire the Wails event emitter so state transitions reach the frontend
 	// without requiring a poll.
 	a.admin.event = &wailsEventEmitter{ctx: ctx}
+	_ = syncRotation() // Setup errors are persisted for Logs and Settings.
 }
 
 // EnableAdminMode launches the privileged helper (prompts for user
@@ -115,30 +123,43 @@ func (a *App) GetLogs(name string, logType string) (launchctl.LogsResult, error)
 }
 
 // CreateService creates a new service
-func (a *App) CreateService(config launchctl.ServiceConfig) error {
-	return a.manager.Create(&config)
+func (a *App) CreateService(config launchctl.ServiceConfig) (string, error) {
+	if err := a.manager.Create(&config); err != nil {
+		return "", err
+	}
+	if config.RotateLogs == nil {
+		on := config.StdoutPath != "" || config.StderrPath != ""
+		config.RotateLogs = &on
+	}
+	return a.rotationWarning(config.Label, config.RotateLogs, false), nil
 }
 
 // UpdateService updates an existing service (auto-backup before update)
-func (a *App) UpdateService(name string, config launchctl.ServiceConfig) error {
+func (a *App) UpdateService(name string, config launchctl.ServiceConfig) (string, error) {
 	// Auto-backup before updating
 	svc, err := a.manager.Get(name)
 	if err == nil && svc.Path != "" {
 		// Ignore backup errors - update should proceed regardless
 		_, _ = a.backup.Create(name, svc.Path)
 	}
-	return a.manager.Update(name, &config)
+	if err := a.manager.Update(name, &config); err != nil {
+		return "", err
+	}
+	return a.rotationWarning(name, config.RotateLogs, false), nil
 }
 
 // DeleteService deletes a service (auto-backup before delete)
-func (a *App) DeleteService(name string) error {
+func (a *App) DeleteService(name string) (string, error) {
 	// Auto-backup before deleting
 	svc, err := a.manager.Get(name)
 	if err == nil {
 		// Ignore backup errors - delete should proceed regardless
 		_, _ = a.backup.Create(name, svc.Path)
 	}
-	return a.manager.Delete(name)
+	if err := a.manager.Delete(name); err != nil {
+		return "", err
+	}
+	return a.rotationWarning(name, nil, true), nil
 }
 
 // ListAllBackups returns all backups for all services
@@ -179,7 +200,7 @@ func (a *App) GetCurrentSystemPlist(name string) (*plistutil.Content, error) {
 // privileged helper, which fails with ErrReadOnlyManager if Admin Mode is off.
 // The target path comes from the service's current location when available and
 // falls back to the OriginalPath stored in the backup metadata.
-func (a *App) RestoreBackup(serviceName, backupID string) error {
+func (a *App) RestoreBackup(serviceName, backupID string) (string, error) {
 	targetPath := ""
 	if svc, err := a.manager.Get(serviceName); err == nil && svc.Path != "" {
 		targetPath = svc.Path
@@ -187,12 +208,12 @@ func (a *App) RestoreBackup(serviceName, backupID string) error {
 	if targetPath == "" {
 		b, err := a.backup.Get(serviceName, backupID)
 		if err != nil {
-			return err
+			return "", err
 		}
 		targetPath = b.OriginalPath
 	}
 	if targetPath == "" {
-		return fmt.Errorf("cannot restore: service not found and no original path in backup")
+		return "", fmt.Errorf("cannot restore: service not found and no original path in backup")
 	}
 
 	// Paths under /Library/LaunchDaemons are root-owned; a direct copyFile
@@ -200,11 +221,14 @@ func (a *App) RestoreBackup(serviceName, backupID string) error {
 	if isSystemDaemonPath(targetPath) {
 		content, err := a.backup.GetContent(serviceName, backupID)
 		if err != nil {
-			return err
+			return "", err
 		}
-		return a.systemManager.RestorePlist(targetPath, []byte(content.Data))
+		return "", a.systemManager.RestorePlist(targetPath, []byte(content.Data))
 	}
-	return a.backup.Restore(serviceName, backupID, targetPath)
+	if err := a.backup.Restore(serviceName, backupID, targetPath); err != nil {
+		return "", err
+	}
+	return a.rotationWarning(serviceName, nil, false), nil
 }
 
 // isSystemDaemonPath reports whether path lives under /Library/LaunchDaemons.
@@ -386,3 +410,18 @@ func (a *App) CheckPermissions() map[string]bool {
 		"apple-system": canReadDir("/System/Library/LaunchDaemons"),
 	}
 }
+
+// Rotation failures are warnings: the service change already succeeded.
+func (a *App) rotationWarning(name string, enabled *bool, deleted bool) string {
+	if err := a.rotation.Reconcile(name, enabled, deleted); err != nil {
+		return "Service change saved, but log rotation setup failed: " + err.Error()
+	}
+	return ""
+}
+
+func (a *App) GetUserRotationStatus(name, stream string) rotation.Status {
+	return a.rotation.Status(name, stream)
+}
+func (a *App) GetUserRotationInstallation() rotation.Installation { return a.rotation.Installation() }
+func (a *App) SyncUserRotation() error                            { return a.rotation.Sync() }
+func (a *App) UninstallUserRotation() error                       { return a.rotation.Uninstall() }
