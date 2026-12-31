@@ -3,9 +3,11 @@ package rotation
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -35,7 +37,7 @@ func fixture(t *testing.T) (*User, string, *bool) {
 		switch args[0] {
 		case "print":
 			if !loaded {
-				return os.ErrNotExist
+				return errJobMissing
 			}
 		case "bootstrap":
 			if loaded {
@@ -299,4 +301,108 @@ func TestUninstallMissingPlistRefusesLoadedJob(t *testing.T) {
 	}
 	*loaded = false
 	must(t, u.Uninstall())
+}
+
+func TestLaunchctlMissingJob(t *testing.T) {
+	exit := exec.Command("/bin/sh", "-c", "exit 113").Run()
+	if err := launchctlResult("print", nil, exit, nil); !errors.Is(err, errJobMissing) {
+		t.Fatal(err)
+	}
+	if err := launchctlResult("bootstrap", nil, exit, nil); !errors.Is(err, exit) {
+		t.Fatal(err)
+	}
+	if err := launchctlResult("print", nil, exit, context.DeadlineExceeded); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal(err)
+	}
+}
+
+func TestJobQueryFailureAndUninstallRetry(t *testing.T) {
+	for _, cause := range []error{context.DeadlineExceeded, unix.EACCES, os.ErrNotExist} {
+		t.Run(cause.Error(), func(t *testing.T) {
+			u, p, loaded := fixture(t)
+			service(t, u, "app", p, "")
+			on := true
+			must(t, u.Reconcile("app", &on, false))
+			launch := u.launch
+			u.launch = func(args ...string) error {
+				if args[0] != "print" {
+					t.Fatal(args)
+				}
+				return cause
+			}
+			if s := u.Status("app", "stdout"); s.State != "Failed" || !strings.Contains(s.Error, cause.Error()) {
+				t.Fatal(s)
+			}
+			if i := u.Installation(); !strings.Contains(i.Error, cause.Error()) {
+				t.Fatal(i)
+			}
+			if err := u.Sync(); !errors.Is(err, cause) {
+				t.Fatal(err)
+			}
+			if err := u.Uninstall(); !errors.Is(err, cause) {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(u.root, configFile)); !os.IsNotExist(err) {
+				t.Fatal("rules not disarmed")
+			}
+			files := []string{filepath.Join(u.agents, agent), filepath.Join(u.root, binary)}
+			for _, path := range files {
+				_, err := os.Stat(path)
+				must(t, err)
+			}
+			u.launch = launch
+			must(t, u.Uninstall())
+			if *loaded {
+				t.Fatal("job still loaded")
+			}
+			for _, path := range files {
+				if _, err := os.Stat(path); !os.IsNotExist(err) {
+					t.Fatal(path, err)
+				}
+			}
+		})
+	}
+}
+
+func TestUnknownJobAfterBootstrap(t *testing.T) {
+	u, p, loaded := fixture(t)
+	service(t, u, "app", p, "")
+	launch := u.launch
+	fail := true
+	u.launch = func(args ...string) error {
+		if args[0] == "print" && *loaded && fail {
+			fail = false
+			return context.DeadlineExceeded
+		}
+		return launch(args...)
+	}
+	on := true
+	if err := u.Reconcile("app", &on, false); !errors.Is(err, context.DeadlineExceeded) || !*loaded {
+		t.Fatal(err, *loaded)
+	}
+	if s := u.Status("app", "stdout"); s.Enabled || !strings.Contains(s.Error, context.DeadlineExceeded.Error()) {
+		t.Fatal(s)
+	}
+	must(t, u.Reconcile("app", &on, false))
+	if s := u.Status("app", "stdout"); !s.Enabled || s.Error != "" {
+		t.Fatal(s)
+	}
+}
+
+func TestOrphanQueryFailure(t *testing.T) {
+	u, p, _ := fixture(t)
+	service(t, u, "app", p, "")
+	on := true
+	must(t, u.Reconcile("app", &on, false))
+	must(t, os.Remove(filepath.Join(u.agents, agent)))
+	u.launch = func(...string) error { return unix.EACCES }
+	if err := u.Uninstall(); !errors.Is(err, unix.EACCES) {
+		t.Fatal(err)
+	}
+	_, err := os.Stat(filepath.Join(u.root, binary))
+	must(t, err)
+	must(t, os.RemoveAll(u.root))
+	if err := u.Uninstall(); !errors.Is(err, unix.EACCES) {
+		t.Fatal(err)
+	}
 }

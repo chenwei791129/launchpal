@@ -69,7 +69,11 @@ func (u *User) Status(name, stream string) Status {
 	if err != nil {
 		return s.failed(err.Error())
 	}
-	if !exists || !u.loaded() {
+	loaded, err := u.loaded()
+	if err != nil {
+		return s.failed(err.Error())
+	}
+	if !exists || !loaded {
 		return s.failed("Rotation job is missing or unloaded. Sync it in Settings.")
 	}
 	if p == "" {

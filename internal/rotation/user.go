@@ -274,7 +274,10 @@ func (u *User) Reconcile(name string, enabled *bool, deleted bool) error {
 			h.Setup[name] = setup.Error()
 		}
 		if len(c.Rules) == 0 {
-			if had || setup != nil {
+			if errors.Is(setup, errJobQuery) {
+				// Leave the job intact for an explicit retry when its state is unknown.
+				err = disarm(d)
+			} else if had || setup != nil {
 				err = u.remove(d)
 			}
 		} else {

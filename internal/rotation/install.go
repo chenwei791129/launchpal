@@ -22,18 +22,46 @@ const (
 	agent      = AgentLabel + ".plist"
 )
 
+var (
+	errJobMissing = errors.New("rotation job not found")
+	errJobQuery   = errors.New("cannot query rotation job")
+)
+
 func launchctl(args ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "/bin/launchctl", args...).CombinedOutput()
+	return launchctlResult(args[0], out, err, ctx.Err())
+}
+
+func launchctlResult(action string, out []byte, err, ctxErr error) error {
+	if ctxErr != nil {
+		return fmt.Errorf("launchctl %s: %w", action, ctxErr)
+	}
 	if err != nil {
-		return fmt.Errorf("launchctl %s: %w: %s", args[0], err, out)
+		// Only print's service-not-found exit confirms absence. Even ENOENT
+		// can mean that launchctl itself could not be started.
+		var exit *exec.ExitError
+		if action == "print" && errors.As(err, &exit) && exit.ExitCode() == 113 {
+			return errJobMissing
+		}
+		return fmt.Errorf("launchctl %s: %w: %s", action, err, out)
 	}
 	return nil
 }
 
-func domain() string         { return fmt.Sprintf("gui/%d", os.Getuid()) }
-func (u *User) loaded() bool { return u.launch("print", domain()+"/"+AgentLabel) == nil }
+func domain() string { return fmt.Sprintf("gui/%d", os.Getuid()) }
+
+func (u *User) loaded() (bool, error) {
+	err := u.launch("print", domain()+"/"+AgentLabel)
+	if errors.Is(err, errJobMissing) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", errJobQuery, err)
+	}
+	return true, nil
+}
 
 func (u *User) job() ([]byte, error) {
 	return plist.Marshal(map[string]any{
@@ -118,7 +146,10 @@ func (u *User) install(d *os.File) error {
 	if err != nil {
 		return err
 	}
-	loaded := u.loaded()
+	loaded, err := u.loaded()
+	if err != nil {
+		return err
+	}
 	if loaded && !exists {
 		return errors.New("rotation job label is already in use")
 	}
@@ -146,7 +177,11 @@ func (u *User) install(d *os.File) error {
 		if err := u.launch("bootstrap", domain(), filepath.Join(u.agents, agent)); err != nil {
 			return err
 		}
-		if !u.loaded() {
+		loaded, err = u.loaded()
+		if err != nil {
+			return err
+		}
+		if !loaded {
 			return errors.New("rotation job did not load")
 		}
 	}
@@ -162,18 +197,26 @@ func unlink(dir *os.File, name string) error {
 }
 
 func (u *User) checkOrphan() error {
-	if u.loaded() {
+	loaded, err := u.loaded()
+	if err != nil {
+		return err
+	}
+	if loaded {
 		return errors.New("rotation job is still loaded but the plist or installation directory is missing; log out and back in, then retry uninstall")
 	}
 	return nil
 }
 
-func (u *User) remove(d *os.File) error {
+func disarm(d *os.File) error {
 	// Disarm first. An interrupted uninstall leaves at most an inert job.
 	if err := unlink(d, configFile); err != nil {
 		return err
 	}
-	if err := d.Sync(); err != nil {
+	return d.Sync()
+}
+
+func (u *User) remove(d *os.File) error {
+	if err := disarm(d); err != nil {
 		return err
 	}
 	exists, err := u.hasAgent()
@@ -185,7 +228,11 @@ func (u *User) remove(d *os.File) error {
 			return err
 		}
 	} else {
-		if u.loaded() {
+		loaded, err := u.loaded()
+		if err != nil {
+			return err
+		}
+		if loaded {
 			if err = u.launch("bootout", domain()+"/"+AgentLabel); err != nil {
 				return err
 			}
@@ -269,7 +316,11 @@ func (u *User) Installation() (s Installation) {
 		if err != nil {
 			return err
 		}
-		if !exists || !u.loaded() {
+		loaded, err := u.loaded()
+		if err != nil {
+			return err
+		}
+		if !exists || !loaded {
 			return errors.New("rotation job is not loaded")
 		}
 		return nil
