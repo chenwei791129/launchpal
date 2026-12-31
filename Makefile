@@ -1,4 +1,4 @@
-.PHONY: setup test lint build build-debug build-helper install-helper dev dmg clean cloc help
+.PHONY: setup test lint build build-debug build-helper install-helper build-rotator install-rotator bundle-tools dev dmg clean cloc help
 .DEFAULT_GOAL := help
 
 # ANSI color codes for help output
@@ -46,6 +46,18 @@ install-helper: ## Copy the prebuilt privhelper into the app bundle
 		echo "No app bundle found at build/bin/launchpal.app — skipping install-helper"; \
 	fi
 
+build-rotator: ## Build the hourly log rotator
+	mkdir -p build/bin
+	CGO_ENABLED=1 go build -trimpath -o build/bin/launchpal-rotator ./cmd/launchpal-rotator
+
+install-rotator: ## Bundle the rotator alongside the app
+	install -m 0755 build/bin/launchpal-rotator build/bin/launchpal.app/Contents/MacOS/launchpal-rotator
+
+# Refresh the outer ad hoc signature after adding both tools. Preserve the pinned helper bytes.
+bundle-tools: install-helper install-rotator
+	codesign --force --sign - build/bin/launchpal.app
+	codesign --verify --deep --strict build/bin/launchpal.app
+
 # The macOS deployment target for the Wails build, and the single source of
 # truth for it. It must stay equal to LSMinimumSystemVersion in
 # build/darwin/Info.plist and Info.dev.plist — build_metadata_test.go pins the
@@ -77,15 +89,15 @@ VERSION_LDFLAG := $(if $(VERSION),-X main.version=$(VERSION) ,)
 # ldflags), and finally copy the same helper binary into the bundle so its
 # SHA-256 matches the embedded pin. This target is the single source of truth
 # for that order — CI calls `make build VERSION=...` rather than re-inlining it.
-build: build-helper ## Build production app (includes privhelper)
+build: build-helper build-rotator ## Build production app (includes privhelper)
 	HELPER_PIN=$$(shasum -a 256 build/bin/launchpal-privhelper | awk '{print $$1}'); \
 	$(WAILS_CGO_ENV) go tool -modfile=tools/wails/go.mod wails build -ldflags "$(VERSION_LDFLAG)-X main.helperPin=$$HELPER_PIN"
-	$(MAKE) install-helper
+	$(MAKE) bundle-tools
 
-build-debug: build-helper ## Build with devtools enabled
+build-debug: build-helper build-rotator ## Build with devtools enabled
 	HELPER_PIN=$$(shasum -a 256 build/bin/launchpal-privhelper | awk '{print $$1}'); \
 	$(WAILS_CGO_ENV) go tool -modfile=tools/wails/go.mod wails build -debug -ldflags "$(VERSION_LDFLAG)-X main.helperPin=$$HELPER_PIN"
-	$(MAKE) install-helper
+	$(MAKE) bundle-tools
 
 dev: build-debug ## Build and run app
 	open build/bin/launchpal.app

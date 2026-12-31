@@ -10,6 +10,7 @@ A modern GUI for managing macOS LaunchAgents.
 - ▶️ Start/Stop user services with one click
 - ⚡ Run Now (Kickstart) — run a User Service immediately, loading it first if needed. With Admin Mode enabled, Run Now also works for loaded System Services; use **Start** for an unloaded System Service. If the service is shown as Running, LaunchPal asks before replacing its process.
 - 📋 View service logs (stdout/stderr) with ANSI color rendering (16-color SGR sequences are shown as colored text instead of raw `[31m` escape codes); services without a configured log path or a not-yet-created log file show a clear placeholder instead of a generic error
+- Automatically [rotate User Service logs](#user-log-rotation) without restarting services
 - 🧹 Clear stdout / stderr logs from the Logs tab (one-click in-place truncate; system daemons fall back to the privileged helper only when the file is not user-writable)
 - 🔄 Auto-refresh the Logs tab (`tail -f`-style): an optional toggle reloads the current stream every 2 seconds; it turns itself off when a load has no path, is not found, or fails, and stays independent of Auto-scroll
 - 📏 A persistent info row under the stdout/stderr toggle shows the resolved log path (middle-truncated, full path on hover) and the file size (`512 B` / `2.4 MB` / `1.1 GB`); it appears for user, system, and Apple system services, shows `—` when the file does not exist, and refreshes alongside the log content
@@ -109,6 +110,29 @@ make build
 ```
 
 When testing frontend build configuration, regenerate the embedded assets with `pnpm --dir frontend run generate` before running `make test`. The tests use the existing `frontend/.output/public` and do not regenerate it.
+
+## User log rotation
+
+**Automatically rotate log files** defaults on for new User Services with a log path. Existing services stay opted out until enabled in Edit. Copies inherit the preference, not the paths. Stopping or unloading a service keeps its rules. Deleting it or turning rotation off preserves logs and archives. Paths shared by stdout, stderr or multiple jobs rotate once: **every writer is affected, even a service that opted out**. The last opt-in going away removes the job, binary and rules.
+
+One LaunchAgent checks hourly while you are logged in, even with LaunchPal closed. Files at least 10 MB (10 × 1024² bytes) are compressed beside the original; the newest five LaunchPal archives are kept per file, e.g. `app.log.launchpal-20270101T010000Z.gz` (UTC). This is **not a hard size limit**. Copytruncate preserves open descriptors, but **concurrent writes can still be lost**. Busy writers may postpone rotation. Allow enough disk space for both files. A failed truncate may leave duplicate data.
+
+Use absolute paths inside your home folder, with a user-owned parent that is not group/world writable. Use regular, single-link, readable and writable files; symlinks, LaunchAgents, LaunchPal state and reserved archive names are excluded. Archive storage needs extended attributes. System and Apple System rotation are not available.
+
+Logs shows the last check, last rotation and state: **Pending** before a recent check, **Healthy** after a successful check, **Failed** on an error, **Disabled** without a rule. If setup fails the service change still stands; fix the path or permissions and enable rotation again. Open **Settings → User Log Rotation** to sync the bundled executable or uninstall for all User Services. No administrator authorization is needed.
+
+### Removing the app
+
+Uninstall rotation in Settings first. If the app is already gone, reinstall it to use Settings or, as the affected user, verify the following paths belong to LaunchPal, then remove only its job and state. A job that is already unloaded does not need bootout.
+
+```sh
+launchctl bootout "gui/$(id -u)/com.launchpal.rotator"
+rm -f "$HOME/Library/LaunchAgents/com.launchpal.rotator.plist"
+rm -f "$HOME/Library/Application Support/LaunchPal/rotation/"{launchpal-rotator,rules.json,status.json}
+rmdir "$HOME/Library/Application Support/LaunchPal/rotation"
+```
+
+Logs and archives remain in their original folders. See [copytruncate](docs/adr/0005-copytruncate-user-service-logs.md) and [installation](docs/adr/0006-install-the-user-log-rotator.md) for recovery and security limits.
 
 ## Admin Mode
 

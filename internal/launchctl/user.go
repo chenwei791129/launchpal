@@ -11,6 +11,7 @@ import (
 	"howett.net/plist"
 
 	"launchpal/internal/plistutil"
+	"launchpal/internal/rotation"
 )
 
 func guiDomain() string {
@@ -94,6 +95,9 @@ func (m *UserManager) List() ([]Service, error) {
 		}
 
 		name := strings.TrimSuffix(entry.Name(), ".plist")
+		if strings.EqualFold(name, rotation.AgentLabel) {
+			continue
+		}
 		service, err := m.getWithStatus(name, statusMap)
 		if err != nil {
 			continue
@@ -106,7 +110,7 @@ func (m *UserManager) List() ([]Service, error) {
 
 // Get returns a single service by name
 func (m *UserManager) Get(name string) (*Service, error) {
-	if err := validateRoutingName(name); err != nil {
+	if err := validateUserName(name); err != nil {
 		return nil, err
 	}
 	return m.getWithStatus(name, nil)
@@ -326,7 +330,7 @@ func getServiceStatus(label string) (string, int) {
 
 // Start loads and starts a service
 func (m *UserManager) Start(name string) error {
-	if err := validateRoutingName(name); err != nil {
+	if err := validateUserName(name); err != nil {
 		return err
 	}
 	plistPath := filepath.Join(m.getLaunchAgentsPath(), name+".plist")
@@ -377,7 +381,7 @@ func (m *UserManager) Create(config *ServiceConfig) error {
 	if config.Label == "" {
 		return fmt.Errorf("service label is required")
 	}
-	if err := validateRoutingName(config.Label); err != nil {
+	if err := validateUserName(config.Label); err != nil {
 		return err
 	}
 	if err := validateProgramOrArguments(config); err != nil {
@@ -422,7 +426,10 @@ func (m *UserManager) Create(config *ServiceConfig) error {
 
 // Update updates an existing service
 func (m *UserManager) Update(name string, config *ServiceConfig) error {
-	if err := validateRoutingName(name); err != nil {
+	if config != nil && strings.EqualFold(config.Label, rotation.AgentLabel) {
+		return fmt.Errorf("reserved rotation job label")
+	}
+	if err := validateUserName(name); err != nil {
 		return err
 	}
 	if err := validateProgramOrArguments(config); err != nil {
@@ -484,6 +491,13 @@ func validateProgramOrArguments(config *ServiceConfig) error {
 		return fmt.Errorf("service must specify either Program or at least one argument in Arguments")
 	}
 	return nil
+}
+
+func validateUserName(name string) error {
+	if strings.EqualFold(name, rotation.AgentLabel) {
+		return fmt.Errorf("manage the rotation job in Settings")
+	}
+	return validateRoutingName(name)
 }
 
 // validateRoutingName rejects any service routing name (or CreateService's
@@ -552,7 +566,7 @@ func validateCalendarEntry(index int, e CalendarEntry) error {
 
 // Delete removes a service
 func (m *UserManager) Delete(name string) error {
-	if err := validateRoutingName(name); err != nil {
+	if err := validateUserName(name); err != nil {
 		return err
 	}
 	plistPath := filepath.Join(m.getLaunchAgentsPath(), name+".plist")
@@ -575,7 +589,7 @@ func (m *UserManager) Delete(name string) error {
 
 // GetPlist returns the raw plist content
 func (m *UserManager) GetPlist(name string) (string, error) {
-	if err := validateRoutingName(name); err != nil {
+	if err := validateUserName(name); err != nil {
 		return "", err
 	}
 	plistPath := filepath.Join(m.getLaunchAgentsPath(), name+".plist")
@@ -593,7 +607,7 @@ func (m *UserManager) GetPlist(name string) (string, error) {
 // Content is returned with no error so callers (e.g. the diff preview) can
 // represent the service as having no current version.
 func (m *UserManager) GetPlistContent(name string) (*plistutil.Content, error) {
-	if err := validateRoutingName(name); err != nil {
+	if err := validateUserName(name); err != nil {
 		return nil, err
 	}
 	plistPath := filepath.Join(m.getLaunchAgentsPath(), name+".plist")
@@ -660,7 +674,7 @@ func (m *UserManager) writePlist(path string, config *ServiceConfig) error {
 	pd := BuildPlistDict(config, true)
 	source := config.SocketActivation.CloneFrom
 	if source != "" && config.SocketActivation.Status == SocketEnabled {
-		if err := validateRoutingName(source); err != nil {
+		if err := validateUserName(source); err != nil {
 			return err
 		}
 		existing, err := readPlistMap(filepath.Join(m.getLaunchAgentsPath(), source+".plist"))
@@ -698,7 +712,7 @@ func (m *UserManager) writePlistDict(path string, pd map[string]any) error {
 // Kickstart immediately runs a user service using launchctl kickstart -k.
 // If the service is not loaded, it bootstraps it first.
 func (m *UserManager) Kickstart(name string) error {
-	if err := validateRoutingName(name); err != nil {
+	if err := validateUserName(name); err != nil {
 		return err
 	}
 	plistPath := filepath.Join(m.getLaunchAgentsPath(), name+".plist")

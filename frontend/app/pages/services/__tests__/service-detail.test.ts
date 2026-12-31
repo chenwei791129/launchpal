@@ -13,15 +13,16 @@ const service = {
   environment: { FIRST: 'example-a', SECOND: 'example-b' },
 }
 
-async function mountDetail(status = 'running', overrides: Partial<Service> = {}) {
+async function mountDetail(status = 'running', overrides: Partial<Service> = {}, rotationEnabled = false) {
   const kickstart = vi.fn()
   const updateService = vi.fn().mockResolvedValue(undefined)
   const getService = vi.fn().mockResolvedValue({ ...service, status, ...overrides })
+  const GetUserRotationStatus = vi.fn().mockResolvedValue({ enabled: rotationEnabled, state: 'Failed', error: 'Job unloaded' })
   vi.stubGlobal('useRoute', () => ({ params: { name }, query: {} }))
-  vi.stubGlobal('go', { main: { App: { GetService: getService, KickstartService: kickstart, UpdateService: updateService } } })
+  vi.stubGlobal('go', { main: { App: { GetUserRotationStatus, GetService: getService, KickstartService: kickstart, UpdateService: updateService } } })
   const wrapper = shallowMount(ServiceDetail, {
     global: {
-      stubs: { teleport: true, NuxtLink: true, StatusConfidenceIcon: true, ServiceSummary: true, ServiceLogs: true, CreateServiceModal: true, ScheduleForm: false, SocketActivationForm: false },
+      stubs: { teleport: true, NuxtLink: true, StatusConfidenceIcon: true, RotationPreference: false, ServiceSummary: true, ServiceLogs: true, CreateServiceModal: { name: 'CreateServiceModal', props: ['prefill'], template: '<div />' }, ScheduleForm: false, SocketActivationForm: false },
     },
   })
   await flushPromises()
@@ -135,6 +136,22 @@ it.each([
     await wrapper.findAll('button').find(button => button.text() === 'Save Changes')!.trigger('click')
     expect(updateService.mock.calls[0]![1]).toMatchObject({ stderrPath: '/tmp/example.err' })
     expect(updateService.mock.calls[0]![1].stdoutPath).toBe(stdoutPath)
+    await flushPromises()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it.each([true, false])('preserves preference %s on edit and copy despite failed rotation', async (enabled) => {
+  const { wrapper, updateService } = await mountDetail('loaded', { stderrPath: '/example.log' }, enabled)
+  try {
+    await wrapper.get('button[title="Copy this service"]').trigger('click')
+    expect(wrapper.getComponent({ name: 'CreateServiceModal' }).props('prefill')).toMatchObject({ rotateLogs: enabled })
+    await wrapper.findAll('button').find(button => button.text() === 'Edit')!.trigger('click')
+    expect(wrapper.get<HTMLInputElement>('[data-testid="rotate-logs"]').element.checked).toBe(enabled)
+    expect(wrapper.text()).toContain('Rotation failed: Job unloaded')
+    await wrapper.findAll('button').find(button => button.text() === 'Save Changes')!.trigger('click')
+    expect(updateService).toHaveBeenCalledWith(name, expect.objectContaining({ rotateLogs: enabled }))
     await flushPromises()
   } finally {
     wrapper.unmount()

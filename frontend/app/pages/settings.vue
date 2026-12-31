@@ -194,6 +194,7 @@
 
       <!-- Log Storage Section -->
       <LogStorageSection />
+      <RotationSettings />
 
       <!-- Diff Preview Dialog -->
       <BackupDiffDialog
@@ -301,9 +302,11 @@
 </template>
 
 <script setup lang="ts">
+import { rotationWarning } from '~/composables/rotationWarning'
 import { useAppVersion } from '~/composables/useAppVersion'
 import { useAdminMode } from '~/composables/useAdminMode'
 import BackupDiffDialog from '~/components/BackupDiffDialog.vue'
+import RotationSettings from '~/components/RotationSettings.vue'
 import LogStorageSection from '~/components/LogStorageSection.vue'
 import { formatTimestamp } from '~/utils/formatters'
 import type { AdminModeState, Backup } from '~/types/wails'
@@ -411,7 +414,7 @@ async function executeRestore() {
     if (!window.go?.main?.App?.RestoreBackup) {
       throw new Error('RestoreBackup binding is not available')
     }
-    await window.go.main.App.RestoreBackup(
+    rotationWarning.value = await window.go.main.App.RestoreBackup(
       backupToRestore.value.service,
       backupToRestore.value.id,
     )

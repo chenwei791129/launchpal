@@ -94,7 +94,23 @@ export interface Backup {
   originalPath?: string
 }
 
+export interface RotationStatus {
+  state: 'Healthy' | 'Pending' | 'Failed' | 'Disabled'
+  enabled: boolean
+  shared: boolean
+  lastCheck: string
+  lastRotation: string
+  error: string
+}
+
+export interface RotationInstallation {
+  count: number
+  pending: boolean
+  error: string
+}
+
 export interface ServiceConfig {
+  rotateLogs?: boolean
   abandonProcessGroup: boolean
   socketActivation: SocketActivation
   label: string
@@ -133,6 +149,10 @@ declare global {
       main: {
         App: {
           ListServices(): Promise<Service[]>
+          GetUserRotationStatus(name: string, stream: string): Promise<RotationStatus>
+          GetUserRotationInstallation(): Promise<RotationInstallation>
+          SyncUserRotation(): Promise<void>
+          UninstallUserRotation(): Promise<void>
           GetService(name: string): Promise<Service>
           StartService(name: string): Promise<void>
           StopService(name: string): Promise<void>
@@ -143,9 +163,9 @@ declare global {
           ClearLogs(name: string, logType: string): Promise<void>
           ClearSystemLogs(name: string, serviceType: string, logType: string): Promise<void>
           GetLogClearStatus(name: string, serviceType: string, logType: string): Promise<LogClearStatus>
-          CreateService(config: ServiceConfig): Promise<void>
-          UpdateService(name: string, config: ServiceConfig): Promise<void>
-          DeleteService(name: string): Promise<void>
+          CreateService(config: ServiceConfig): Promise<string>
+          UpdateService(name: string, config: ServiceConfig): Promise<string>
+          DeleteService(name: string): Promise<string>
           ListSystemServices(): Promise<Service[]>
           ListAppleSystemServices(): Promise<Service[]>
           GetSystemService(name: string, serviceType: string): Promise<Service>
@@ -156,7 +176,7 @@ declare global {
           GetBackupContent(serviceName: string, backupID: string): Promise<PlistContent>
           GetCurrentPlist(name: string): Promise<PlistContent>
           GetCurrentSystemPlist(name: string): Promise<PlistContent>
-          RestoreBackup(serviceName: string, backupID: string): Promise<void>
+          RestoreBackup(serviceName: string, backupID: string): Promise<string>
           GetVersion(): Promise<string>
           CheckPermissions(): Promise<Record<string, boolean>>
           EnableAdminMode(): Promise<void>

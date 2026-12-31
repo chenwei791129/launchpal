@@ -39,8 +39,8 @@ When adding, modifying, or removing a feature, check whether `README.md` (featur
   2. `MACOS_MIN_VERSION` in `Makefile` — the deployment target passed to the Wails build. Nothing pins this.
   3. The `LC_BUILD_VERSION` `minos` actually stamped into each shipped binary. Nothing pins this either; `otool` is the only check.
 - **Declaration and `minos` must be equal.** Launch Services decides whether to *start* the app from the declaration, while dyld decides whether to *load* it from `minos`. Declaring lower than `minos` means Launch Services starts the app and dyld then rejects it with an unexplained failure; declaring higher excludes systems the binary would in fact run on.
-- **`minos` does not come from one place — the two shipped binaries get it differently:**
-  - `launchpal-privhelper` is built by `make build-helper` with `CGO_ENABLED=1 go build -trimpath`. No Objective-C, no build tags → **internal** linking → Go's linker writes `minos` itself, using the Go release's own default (13.0 as of Go 1.27). CGO flags are ignored on this path.
+- **`minos` does not come from one place — the three shipped binaries get it via two paths:**
+  - `launchpal-privhelper` and `launchpal-rotator` are built by `make build-helper build-rotator` with `CGO_ENABLED=1 go build -trimpath`. No Objective-C, no build tags → **internal** linking → Go's linker writes `minos` itself, using the Go release's own default (13.0 as of Go 1.27). CGO flags are ignored on this path.
   - The main `launchpal` binary is built by `go tool -modfile=tools/wails/go.mod wails build` (each Go tool lives in its own module under `tools/<tool>/`, separate from the main `go.mod`), whose `desktop,production` tags pull in the Wails darwin Objective-C backend → **external** linking → clang writes `minos` from the deployment target, and Go's default never applies. The pinned Wails version adds a `10.13` deployment target when the flags lack one (`pkg/commands/build/base.go`); on arm64 this is clamped to 11.0. The Makefile supplies the target explicitly for both compile and link flags.
   - Tell the two apart in `otool` output: `ntools 0` / `cmdsize 24` is internal, `ntools 1` / `cmdsize 32` is external.
 - **Keep `MACOS_MIN_VERSION` explicit.** The externally linked app does not inherit the helper's Go linker default. Relying on Wails or the build environment can make the two binaries disagree.
@@ -49,6 +49,7 @@ When adding, modifying, or removing a feature, check whether `README.md` (featur
   ```bash
   make build
   otool -l build/bin/launchpal.app/Contents/MacOS/launchpal              | grep -A 4 LC_BUILD_VERSION
+  otool -l build/bin/launchpal.app/Contents/MacOS/launchpal-rotator      | grep -A 4 LC_BUILD_VERSION
   otool -l build/bin/launchpal.app/Contents/MacOS/launchpal-privhelper   | grep -A 4 LC_BUILD_VERSION
   ```
 
@@ -65,6 +66,7 @@ When adding, modifying, or removing a feature, check whether `README.md` (featur
 ├── main.go                   # Application entry point
 ├── Makefile                  # Build recipes (includes build-helper / install-helper for privhelper)
 ├── cmd/
+│   ├── launchpal-rotator/   # One-shot hourly User Service log check (no root mode)
 │   └── launchpal-privhelper/ # Root-privileged helper binary entry point (session-scoped, no persistence)
 ├── internal/
 │   ├── launchctl/            # launchctl command wrappers
@@ -85,6 +87,7 @@ When adding, modifying, or removing a feature, check whether `README.md` (featur
 │   │   ├── logpath_darwin.go # Per-component O_NOFOLLOW/openat resolution for log-path ops + backup mkdir chain
 │   │   ├── logpath_other.go  # Non-darwin fallback (os.*; per-component symlink safety enforced only on darwin)
 │   │   └── peer_darwin.go    # LOCAL_PEERCRED implementation (via golang.org/x/sys/unix)
+│   ├── rotation/             # Copytruncate, per-user rules, status and LaunchAgent installation
 │   ├── backup/               # Backup management
 │   │   └── backup.go         # BackupManager implementation
 │   ├── plistutil/            # plist format detection and binary→XML normalization (shared by backup, launchctl)
